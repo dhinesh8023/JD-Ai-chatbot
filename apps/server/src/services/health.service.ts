@@ -1,0 +1,84 @@
+import type { DashboardOverview, HealthResponse } from '@jd-ai/shared';
+import { getSupabaseStatus } from '../config/supabase.js';
+import { getAIStatus } from './ai.service.js';
+
+export const CURRENT_PHASE = 'Phase 1 — Foundation & Project Setup';
+
+export function getHealthSnapshot(): HealthResponse {
+  const supabase = getSupabaseStatus();
+  const ai = getAIStatus();
+
+  return {
+    status: 'ok',
+    service: 'jd-ai-server',
+    version: '0.1.0',
+    phase: CURRENT_PHASE,
+    timestamp: new Date().toISOString(),
+    uptimeSeconds: Math.round(process.uptime()),
+    dependencies: {
+      supabase,
+      ai: {
+        configured: ai.configured,
+        status: ai.status,
+        details: ai.details,
+      },
+    },
+  };
+}
+
+export function getDashboardOverview(): DashboardOverview {
+  const supabase = getSupabaseStatus();
+  const ai = getAIStatus();
+
+  return {
+    systemStatus: 'ok',
+    phase: CURRENT_PHASE,
+    supabase,
+    ai: {
+      configured: ai.configured,
+      status: ai.status,
+      details: ai.details,
+    },
+    avatar: {
+      modesSupported: ['3d', 'photo'],
+      animationStates: ['idle', 'listening', 'thinking', 'speaking'],
+    },
+    activeModules: [
+      {
+        id: 'foundation-api',
+        name: 'Express API & Security Layer',
+        status: 'active',
+        phaseTarget: 'Phase 1',
+        description: 'Health telemetry, CORS, Helmet, rate limiting, Zod validation, error handling.',
+      },
+      {
+        id: 'chat-module',
+        name: 'Modular Chat Workspace',
+        status: 'foundation',
+        phaseTarget: 'Phase 1 -> Phase 3',
+        description: 'Independent conversation state & UI; live RAG inference connects in Phase 3.',
+      },
+      {
+        id: 'avatar-module',
+        name: 'Interactive AI Avatar Stage',
+        status: 'foundation',
+        phaseTarget: 'Phase 1 -> Phase 5/6',
+        description: 'Independent 3D/Photo state machine ready for Three.js & voice sync.',
+      },
+      {
+        id: 'supabase-db',
+        name: 'Supabase PostgreSQL & RLS',
+        status: supabase.configured ? 'active' : 'foundation',
+        phaseTarget: 'Phase 1 -> Phase 2',
+        description: 'Initial SQL schema & RLS policies ready; pgvector knowledge base arrives in Phase 2.',
+      },
+      {
+        id: 'ai-core',
+        name: 'Modular AI Provider Core',
+        status: ai.configured ? 'active' : 'foundation',
+        phaseTarget: 'Phase 1 -> Phase 3',
+        description: 'Provider registry & grounded prompt builder ready for Gemini/OpenAI live wiring.',
+      },
+    ],
+  };
+}
