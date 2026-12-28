@@ -15,22 +15,20 @@ Each phase follows a strict gate: **IMPLEMENT → TEST → RUN → PREVIEW → V
   - `supabase/migrations/0001_initial_foundation.sql` (profiles, preferences, sessions, conversations, messages, chat summaries, RLS) and `0002_knowledge_documents_and_system_settings.sql` (`knowledge_documents`, `system_settings`, RLS).
   - React 19 + Tailwind CSS dark-luxury UI with independent `ChatWorkspace` (welcome screen, 6 starter questions, conversation sidebar, `+ New Chat`, `Clear`), `AvatarStage`, and live `DashboardPage`.
 
-## Phase 2: Database Architecture & Personal Knowledge Management
-- **Goals**: Connect live Supabase project, enable `pgvector`, create structured identity & knowledge tables, build CRUD APIs, and implement document ingestion.
-- **Deliverables**:
-  - `supabase/migrations/0002_knowledge_and_pgvector.sql` (`pgvector` extension, `education`, `skills`, `projects`, `internships`, `achievements`, `certifications`, `documents`, `knowledge_chunks`, vector similarity RPC).
-  - `supabase/seed.sql` with verified Dhinesh Jayavel portfolio/project records.
-  - Backend Knowledge CRUD endpoints + automatic record-to-chunk embedding sync.
-  - Document upload & extraction pipeline (`pdf-parse`, `mammoth`, UTF-8) with `processing` → `indexed` / `failed` status integrity.
-  - Live `Identity Profile` & `Preferences` pages connected to Supabase.
+## Phase 2: Database Architecture & Personal Knowledge Management *(Completed @ `efc1993`)*
+- **Goals**: Connect Supabase PostgreSQL + `pgvector` + Storage, define schema, enable RLS, and create CRUD APIs + document ingestion for personal identity.
+- **Delivered**:
+  - `supabase/migrations/0003_personal_knowledge_and_pgvector.sql` (`pgvector` extension, `knowledge_items` across 13 categories, `knowledge_chunks`, `match_knowledge_chunks` RPC, RLS) + `supabase/seed.sql`.
+  - Knowledge CRUD endpoints + automatic record-to-chunk embedding sync + `KnowledgePage.tsx`.
+  - 10-step document upload & extraction pipeline (`pdf-parse`, `mammoth`, UTF-8) with verification guardrails (`verified`, `unverified`, `outdated`, `missing`, private).
 
-## Phase 3: AI Brain & RAG Chatbot
+## Phase 3: AI Brain & RAG Chatbot *(Completed)*
 - **Goals**: Wire real LLM inference, query embedding, `pgvector` semantic search, and persistent multi-turn conversations.
-- **Deliverables**:
-  - Live `GeminiProviderAdapter` (and `OpenAIProviderAdapter`) chat + embedding calls in `@jd-ai/ai-core`.
-  - Hybrid RAG retriever (`pgvector` cosine similarity + structured record fallback + similarity threshold gate).
-  - Grounded anti-hallucination prompt engineering & prompt-injection delimiters.
-  - Persistent `conversations` & `messages` storage with signed visitor session tokens and optional SSE streaming.
+- **Delivered**:
+  - Live `GeminiProviderAdapter` and `OpenAIProviderAdapter` REST integrations with timeouts, retries, and token telemetry.
+  - 12-step RAG engine (`rag.service.ts`) with language detection, intent classification, follow-up contextualization, strict verification/privacy filtering, CGPA conflict detection, and source attribution.
+  - Persistent `ConversationStore` (Supabase + local fallback) and `scripts/test-rag-phase3.mjs` evaluation suite.
+  - Mobile responsiveness verified across `320px`, `375px`, `425px`, `768px`, `1024px`, `1366px`, and `1920px`.
 
 ## Phase 4: Multilingual Intelligence & Personality Modes
 - **Goals**: Support Personal, Professional, and Automatic modes across English, Tamil, Thanglish, and Hindi.

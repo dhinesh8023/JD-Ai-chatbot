@@ -26,6 +26,7 @@ export function App() {
     language,
     isSending,
     error,
+    lastRagPreview,
     chatStatus,
     statusLoading,
     setMode,
@@ -62,6 +63,7 @@ export function App() {
           language={language}
           isSending={isSending}
           error={error}
+          lastRagPreview={lastRagPreview}
           chatStatus={chatStatus}
           statusLoading={statusLoading}
           onModeChange={setMode}

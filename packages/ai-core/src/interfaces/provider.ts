@@ -1,4 +1,4 @@
-import type { PersonalityMode, SupportedLanguage } from '@jd-ai/shared';
+import type { PersonalityMode, SupportedLanguage, TokenUsageStats } from '@jd-ai/shared';
 
 export interface AIMessage {
   role: 'system' | 'user' | 'assistant';
@@ -10,6 +10,8 @@ export interface AIGenerateOptions {
   model?: string;
   temperature?: number;
   maxTokens?: number;
+  timeoutMs?: number;
+  maxRetries?: number;
   mode?: PersonalityMode;
   language?: SupportedLanguage;
 }
@@ -18,11 +20,8 @@ export interface AIGenerateResult {
   content: string;
   provider: string;
   model: string;
-  usage?: {
-    promptTokens?: number;
-    completionTokens?: number;
-    totalTokens?: number;
-  };
+  latencyMs: number;
+  usage?: TokenUsageStats;
 }
 
 export interface AIProviderStatus {
@@ -42,7 +41,6 @@ export interface AIProvider {
   isConfigured(): boolean;
   getStatus(): AIProviderStatus;
   generateText(options: AIGenerateOptions): Promise<AIGenerateResult>;
-  generateEmbedding?(text: string): Promise<number[]>;
 }
 
 export class AIProviderNotConfiguredError extends Error {
@@ -55,5 +53,27 @@ export class AIProviderNotConfiguredError extends Error {
     );
     this.name = 'AIProviderNotConfiguredError';
     this.providerName = providerName;
+  }
+}
+
+export class AIProviderRequestError extends Error {
+  public readonly providerName: string;
+  public readonly statusCode: number;
+  public readonly code: string;
+  public readonly retryable: boolean;
+
+  constructor(params: {
+    providerName: string;
+    message: string;
+    statusCode?: number;
+    code?: string;
+    retryable?: boolean;
+  }) {
+    super(params.message);
+    this.name = 'AIProviderRequestError';
+    this.providerName = params.providerName;
+    this.statusCode = params.statusCode ?? 502;
+    this.code = params.code ?? 'AI_PROVIDER_ERROR';
+    this.retryable = Boolean(params.retryable);
   }
 }

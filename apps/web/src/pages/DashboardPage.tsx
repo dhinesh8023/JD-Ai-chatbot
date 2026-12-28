@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Cpu, Database, RefreshCw, Server, ShieldCheck } from 'lucide-react';
-import type { DashboardOverview, HealthResponse } from '@jd-ai/shared';
+import type {
+  ChatStatusResponse,
+  DashboardOverview,
+  HealthResponse,
+} from '@jd-ai/shared';
 import {
   Badge,
   Button,
@@ -15,6 +19,7 @@ import { apiFetch } from '../services/apiClient';
 export function DashboardPage() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
+  const [chatStatus, setChatStatus] = useState<ChatStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,12 +27,14 @@ export function DashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const [h, o] = await Promise.all([
+      const [h, o, c] = await Promise.all([
         apiFetch<HealthResponse>('/api/health'),
         apiFetch<DashboardOverview>('/api/dashboard/overview'),
+        apiFetch<ChatStatusResponse>('/api/chat/status'),
       ]);
       setHealth(h);
       setOverview(o);
+      setChatStatus(c);
     } catch (err) {
       setError(
         err instanceof Error
@@ -138,6 +145,15 @@ export function DashboardPage() {
               <p className="text-xs text-zinc-400 leading-relaxed">
                 {overview.ai.details}
               </p>
+              {chatStatus ? (
+                <p className="font-mono text-[11px] text-zinc-500">
+                  Tokens: {chatStatus.tokenTelemetry.totalTokens} • Requests:{' '}
+                  {chatStatus.tokenTelemetry.totalRequests}
+                  {chatStatus.tokenTelemetry.lastLatencyMs !== null
+                    ? ` • ${chatStatus.tokenTelemetry.lastLatencyMs}ms`
+                    : ''}
+                </p>
+              ) : null}
             </Card>
           </div>
 

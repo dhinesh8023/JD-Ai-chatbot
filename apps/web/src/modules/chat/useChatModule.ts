@@ -4,7 +4,10 @@ import type {
   ChatMessage,
   ChatResponse,
   ChatStatusResponse,
+  Conversation,
+  ConversationDetail,
   PersonalityMode,
+  RagDiagnostics,
   SupportedLanguage,
 } from '@jd-ai/shared';
 import { ApiClientError, apiFetch } from '../../services/apiClient';
@@ -45,6 +48,7 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
   const [activeThreadId, setActiveThreadId] = useState<string>(initialThread.id);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastRagPreview, setLastRagPreview] = useState<RagDiagnostics | null>(null);
   const [chatStatus, setChatStatus] = useState<ChatStatusResponse | null>(null);
   const [statusLoading, setStatusLoading] = useState(true);
 
@@ -69,6 +73,24 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
 
   useEffect(() => {
     void refreshStatus();
+    apiFetch<{ conversations: Conversation[] }>('/api/chat/conversations')
+      .then((res) => {
+        if (res.conversations.length === 0) return;
+        setThreads((prev) => {
+          const empty = prev.filter((t) => t.messages.length === 0);
+          const persisted: ConversationThread[] = res.conversations.map((c) => ({
+            id: c.id,
+            backendConversationId: c.id,
+            title: c.title,
+            messages: [],
+            mode: c.personalityMode,
+            language: c.language,
+            updatedAt: c.updatedAt,
+          }));
+          return [...empty, ...persisted];
+        });
+      })
+      .catch(() => undefined);
   }, [refreshStatus]);
 
   const setMode = useCallback(
@@ -90,6 +112,7 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
   );
 
   const createNewChat = useCallback(() => {
+    setLastRagPreview(null);
     const existingEmpty = threads.find((t) => t.messages.length === 0);
     if (existingEmpty) {
       setActiveThreadId(existingEmpty.id);
@@ -106,16 +129,40 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
   }, [activeThread.language, activeThread.mode, onAvatarStateChange, threads]);
 
   const selectThread = useCallback(
-    (threadId: string) => {
+    async (threadId: string) => {
       setActiveThreadId(threadId);
       setError(null);
+      setLastRagPreview(null);
       onAvatarStateChange?.('idle');
+
+      const found = threads.find((t) => t.id === threadId);
+      if (found?.backendConversationId && found.messages.length === 0) {
+        try {
+          const detail = await apiFetch<ConversationDetail>(
+            `/api/chat/conversations/${found.backendConversationId}`
+          );
+          setThreads((prev) =>
+            prev.map((t) =>
+              t.id === threadId ? { ...t, messages: detail.messages } : t
+            )
+          );
+        } catch {
+          // ignore if deleted remotely
+        }
+      }
     },
-    [onAvatarStateChange]
+    [onAvatarStateChange, threads]
   );
 
   const deleteThread = useCallback(
     (threadId: string) => {
+      const target = threads.find((t) => t.id === threadId);
+      if (target?.backendConversationId) {
+        void apiFetch(`/api/chat/conversations/${target.backendConversationId}`, {
+          method: 'DELETE',
+        }).catch(() => undefined);
+      }
+
       setThreads((prev) => {
         const remaining = prev.filter((t) => t.id !== threadId);
         if (remaining.length === 0) {
@@ -129,9 +176,10 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
         return remaining;
       });
       setError(null);
+      setLastRagPreview(null);
       onAvatarStateChange?.('idle');
     },
-    [activeThreadId, onAvatarStateChange]
+    [activeThreadId, onAvatarStateChange, threads]
   );
 
   const clearConversation = useCallback(() => {
@@ -149,6 +197,7 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
       )
     );
     setError(null);
+    setLastRagPreview(null);
     onAvatarStateChange?.('idle');
   }, [activeThread.id, onAvatarStateChange]);
 
@@ -159,6 +208,7 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
 
       const targetId = activeThread.id;
       setError(null);
+      setLastRagPreview(null);
 
       const userMessage: ChatMessage = {
         id: crypto.randomUUID(),
@@ -212,18 +262,22 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
           )
         );
         onAvatarStateChange?.('speaking');
+        void refreshStatus();
       } catch (err) {
-        const message =
-          err instanceof ApiClientError
-            ? err.message
-            : 'Unable to process chat request.';
-        setError(message);
+        if (err instanceof ApiClientError) {
+          setError(err.message);
+          const diag = (err.details as { ragDiagnostics?: RagDiagnostics } | undefined)
+            ?.ragDiagnostics;
+          if (diag) setLastRagPreview(diag);
+        } else {
+          setError('Unable to process chat request.');
+        }
         onAvatarStateChange?.('idle');
       } finally {
         setIsSending(false);
       }
     },
-    [activeThread, isSending, onAvatarStateChange]
+    [activeThread, isSending, onAvatarStateChange, refreshStatus]
   );
 
   return {
@@ -234,6 +288,7 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
     language: activeThread.language,
     isSending,
     error,
+    lastRagPreview,
     chatStatus,
     statusLoading,
     setMode,
@@ -244,6 +299,9 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
     sendMessage,
     clearConversation,
     refreshStatus,
-    dismissError: () => setError(null),
+    dismissError: () => {
+      setError(null);
+      setLastRagPreview(null);
+    },
   };
 }

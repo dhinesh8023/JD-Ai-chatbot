@@ -26,10 +26,18 @@ const envSchema = z.object({
 
   AI_PROVIDER: z.enum(['gemini', 'openai']).default('gemini'),
   AI_MODEL: z.string().optional().default(''),
+  AI_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
+  AI_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
+  AI_TEMPERATURE: z.coerce.number().min(0).max(2).default(0.3),
+  AI_MAX_TOKENS: z.coerce.number().int().min(64).max(8192).default(1024),
   EMBEDDING_PROVIDER: z.enum(['gemini', 'openai', 'local']).default('gemini'),
   EMBEDDING_MODEL: z.string().optional().default(''),
+  RAG_SIMILARITY_THRESHOLD: z.coerce.number().min(-1).max(1).default(0.22),
+  RAG_TOP_K: z.coerce.number().int().min(1).max(20).default(6),
   GEMINI_API_KEY: z.string().optional().default(''),
+  GEMINI_BASE_URL: z.string().optional().default(''),
   OPENAI_API_KEY: z.string().optional().default(''),
+  OPENAI_BASE_URL: z.string().optional().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);

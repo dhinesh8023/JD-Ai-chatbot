@@ -27,7 +27,7 @@ export function AvatarStage({
   const { displayMode, animationState, voiceReady } = avatarState;
 
   return (
-    <Card glow className="flex flex-col h-full p-4 sm:p-5">
+    <Card glow className="flex flex-col h-full p-3 sm:p-5 min-w-0">
       {/* Header & Mode Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
         <div>

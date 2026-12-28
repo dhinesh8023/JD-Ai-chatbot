@@ -108,9 +108,10 @@ npm run build
 # 2. Typecheck all workspaces
 npm run typecheck
 
-# 3. Start backend and run automated endpoint smoke tests + Phase 2 knowledge tests
+# 3. Start backend and run automated tests (Health, Phase 2 Knowledge, Phase 3 RAG & LLM)
 npm run test:health
 npm run test:knowledge
+npm run test:rag
 ```
 
 ---
@@ -131,8 +132,14 @@ npm run test:knowledge
 - **Verification & Privacy Guardrails**: Distinguishes `verified`, `unverified`, `outdated`, `missing`, and private items, blocking non-verified or private chunks from public retrieval (`match_knowledge_chunks` + local vector store).
 - **Supabase Migration**: `0003_personal_knowledge_and_pgvector.sql` + `supabase/seed.sql`.
 
+### Completed in Phase 3
+- **Configurable LLM Integration (`packages/ai-core`)**: Real `GeminiProviderAdapter` and `OpenAIProviderAdapter` REST integrations with `AbortController` timeouts (`AI_TIMEOUT_MS`), exponential backoff retries (`AI_MAX_RETRIES`), error mapping, and cumulative token usage telemetry (`getTokenTelemetry()`).
+- **12-Step RAG Pipeline (`apps/server/src/services/rag.service.ts`)**: Language detection (`en`, `ta`, `thanglish`, `hi`), intent classification, follow-up contextualization, query embedding, `pgvector` / local vector search, similarity thresholding, strict verification & privacy filtering, conflicting-fact detection (e.g., CGPA conflicts), grounded JD-AI Digital Twin system prompt (10 non-overridable rules), source attribution (`SourceAttribution[]`), and conversation persistence (`ConversationStore`).
+- **Frontend Source Attribution & Mobile Responsiveness**: AI message bubbles display verified sources + retrieval disclaimer; unconfigured LLM states display live Phase 3 RAG diagnostics without faking answers; responsive across `320px`–`1920px+` (`ChatWorkspace` prioritized above `AvatarStage` on `< 1280px`).
+- **AI Evaluation Suite**: `scripts/test-rag-phase3.mjs` tests known info, unknown info, conflicting CGPA, outdated & private blocking, follow-up questions, retry recovery, 401/504 errors, and token telemetry.
+
 ### Pending (Upcoming Phases)
-- **Phase 3**: Live RAG retrieval & LLM inference (no hardcoded fake answers)
+- **Phase 4**: Advanced multilingual intelligence & memory summarization
 - **Phase 4**: Multilingual (English / Tamil / Thanglish / Hindi) & personality intelligence
 - **Phase 5–6**: Three.js 3D `.glb` + Real-Photo avatar rendering & Voice STT/TTS lip-sync
 - **Phase 7–8**: Separate Private Admin Dashboard (`apps/admin`) & Embeddable Widget (`apps/widget`)

@@ -2,7 +2,7 @@ import type { DashboardOverview, HealthResponse } from '@jd-ai/shared';
 import { checkSupabaseConnectivity, getSupabaseStatus } from '../config/supabase.js';
 import { getAIStatus } from './ai.service.js';
 
-export const CURRENT_PHASE = 'Phase 2 — Personal Knowledge Management';
+export const CURRENT_PHASE = 'Phase 3 — Intelligence Engine & RAG';
 
 export async function getHealthSnapshot(): Promise<HealthResponse> {
   const supabase = await checkSupabaseConnectivity();
@@ -53,10 +53,11 @@ export function getDashboardOverview(): DashboardOverview {
       },
       {
         id: 'chat-module',
-        name: 'Modular Chat Workspace',
-        status: 'foundation',
-        phaseTarget: 'Phase 1 -> Phase 3',
-        description: 'Independent conversation state & UI; live RAG inference connects in Phase 3.',
+        name: 'Modular Chat & 12-Step RAG Engine',
+        status: 'active',
+        phaseTarget: 'Phase 3',
+        description:
+          'Language/intent routing, pgvector retrieval, verification guardrails, conflict checks, and source attribution active.',
       },
       {
         id: 'avatar-module',
@@ -79,8 +80,11 @@ export function getDashboardOverview(): DashboardOverview {
         id: 'ai-core',
         name: 'Modular AI Provider Core',
         status: ai.configured ? 'active' : 'foundation',
-        phaseTarget: 'Phase 1 -> Phase 3',
-        description: 'Provider registry & grounded prompt builder ready for Gemini/OpenAI live wiring.',
+        phaseTarget: 'Phase 3',
+        description:
+          ai.configured
+            ? 'Live Gemini/OpenAI inference with timeout, retries, and token monitoring active.'
+            : 'Gemini/OpenAI REST adapters with timeout, retries, and token telemetry ready (set GEMINI_API_KEY/OPENAI_API_KEY to activate live LLM calls).',
       },
     ],
   };
