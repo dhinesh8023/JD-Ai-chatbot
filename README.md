@@ -1,6 +1,6 @@
 # JD-AI — Personal AI Twin
 
-JD-AI is an intelligent, full-stack Personal AI Twin representing **Dhinesh Jayavel**. It combines a conversational AI workspace, an independent interactive AI avatar stage, a centralized Express TypeScript backend, modular AI provider architecture, and a Supabase PostgreSQL foundation.
+JD-AI is an intelligent, full-stack Personal AI Twin representing **Dhinesh Jayavel**. It combines a dark-luxury conversational AI chatbot interface, an independent interactive AI avatar stage, a centralized Express backend, modular AI provider architecture, and a Supabase PostgreSQL foundation.
 
 ---
 
@@ -16,11 +16,11 @@ JD-AI/
 │   ├── ui/                 # Reusable Tailwind UI primitives
 │   └── ai-core/            # Modular AIProvider registry, adapters & prompt builder
 ├── supabase/
-│   ├── migrations/         # PostgreSQL schema + indexes + triggers + RLS policies
+│   ├── migrations/         # PostgreSQL migrations (0001 foundation + 0002 docs & settings)
 │   └── functions/          # Reserved for future Supabase Edge Functions
 ├── scripts/
 │   └── check-health.mjs    # Automated Phase 1 backend startup & endpoint smoke test
-├── docs/                   # Master blueprint, architecture, roadmap & tech stack
+├── docs/                   # Phase 0 audit, architecture, roadmap & tech stack
 ├── .env.example            # Environment variable template (never commit .env)
 └── package.json            # npm workspaces root configuration
 ```
@@ -32,7 +32,7 @@ JD-AI/
 - **Node.js** `>= 20` (tested on `v26.14.0`)
 - **npm** `>= 10` (tested on `11.21.3`)
 - **Git**
-- A **Supabase** project (optional for Phase 1 local startup; required when applying migrations and live database operations)
+- A **Supabase** project (optional for Phase 1 local startup; required when applying migrations and verifying live DB connectivity)
 
 ---
 
@@ -48,7 +48,7 @@ npm install
 
 ### 2. Configure Environment Variables
 
-Copy `.env.example` to `.env` at the repository root (and optionally `apps/server/.env` or `apps/web/.env`):
+Copy `.env.example` to `.env` at the repository root (or inside `apps/server/.env` and `apps/web/.env`):
 
 ```bash
 cp .env.example .env
@@ -71,17 +71,16 @@ Key variables:
 
 ### 3. Apply Supabase Database Migrations
 
-Run `supabase/migrations/0001_initial_foundation.sql` inside your Supabase SQL Editor or via Supabase CLI (`supabase db push`). See [supabase/README.md](./supabase/README.md).
+Run the SQL migrations in order inside your Supabase SQL Editor or via Supabase CLI (`supabase db push`):
+
+1. `supabase/migrations/0001_initial_foundation.sql` — `user_profiles`, `user_preferences`, `user_sessions`, `conversations`, `messages`, `chat_history_summaries`
+2. `supabase/migrations/0002_knowledge_documents_and_system_settings.sql` — `knowledge_documents`, `system_settings` + public/admin RLS policies
+
+See [supabase/README.md](./supabase/README.md).
 
 ---
 
 ## Running Locally
-
-Build shared packages first (automatically done by `npm run build` or `npm run typecheck`):
-
-```bash
-npm run build:packages
-```
 
 Start both **Express API (`:5000`)** and **React Web App (`:5173`)** in development mode:
 
@@ -95,6 +94,8 @@ Or run them individually:
 npm run dev:server
 npm run dev:web
 ```
+
+Open **http://127.0.0.1:5173/** (or `http://localhost:5173/`).
 
 ---
 
@@ -116,16 +117,15 @@ npm run test:health
 ## Phase 1 Status
 
 ### Completed in Phase 1
-- Clean npm-workspaces monorepo (`apps/web`, `apps/server`, `packages/shared`, `packages/ui`, `packages/ai-core`, `supabase/`, `docs/`)
-- Full TypeScript setup across frontend, backend, and shared packages
-- Express backend with Helmet, CORS, rate limiting, Zod validation, centralized error handling, Supabase status layer, and modular `AIProviderRegistry`
-- Health check (`GET /api/health`), dashboard telemetry (`GET /api/dashboard/overview`), chat status (`GET /api/chat/status`), and avatar config (`GET /api/avatar/config`)
-- Futuristic JD-AI React + Tailwind UI foundation with independent `ChatWorkspace` and `AvatarStage` modules communicating through a shared workspace bridge
-- Supabase initial SQL migration (`0001_initial_foundation.sql`) with profiles, preferences, sessions, conversations, messages, summaries, indexes, triggers, and Row Level Security
+- **Monorepo & Tooling**: npm workspaces (`apps/web`, `apps/server`, `packages/shared`, `packages/ui`, `packages/ai-core`, `supabase/`, `docs/`).
+- **Chatbot Interface**: JD-AI branding, welcome screen (`"Hey! I'm JD-AI, the digital twin of Dhinesh Jayavel."`), 6 interactive suggested questions, user/AI message bubbles, `+ New Chat`, conversation sidebar with thread switching & deletion, `Clear` conversation button, personality mode selector, language selector, microphone placeholder, and responsive desktop/mobile layouts.
+- **Avatar Stage Foundation**: Independent `AvatarStage` module (`3d`/`photo` mode switcher & animation state controls) bridged to chat state.
+- **Express Backend**: `trust proxy`, Helmet, CORS, rate limiting, Zod validation, centralized error handling, Supabase connectivity check, modular `AIProviderRegistry`, `/api/health`, `/api/dashboard/overview`, `/api/chat/status`, `/api/chat`, and `/api/avatar/config`.
+- **Supabase Database Foundation**: Migrations `0001` & `0002` covering users, sessions, conversations, messages, chat summaries, knowledge documents, and system settings with RLS.
 
 ### Pending (Upcoming Phases)
 - **Phase 2**: Live Supabase personal knowledge CRUD + `pgvector` + document upload & embedding pipeline
-- **Phase 3**: Live RAG retrieval & LLM response generation
+- **Phase 3**: Live RAG retrieval & LLM inference (no hardcoded fake answers)
 - **Phase 4**: Multilingual (English / Tamil / Thanglish / Hindi) & personality intelligence
 - **Phase 5–6**: Three.js 3D `.glb` + Real-Photo avatar rendering & Voice STT/TTS lip-sync
 - **Phase 7–8**: Separate Private Admin Dashboard (`apps/admin`) & Embeddable Widget (`apps/widget`)

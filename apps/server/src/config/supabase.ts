@@ -66,3 +66,37 @@ export function getSupabaseStatus(): ServiceReadiness {
     details: 'Supabase client initialized for PostgreSQL and Auth integration.',
   };
 }
+
+export async function checkSupabaseConnectivity(): Promise<ServiceReadiness> {
+  const configStatus = getSupabaseStatus();
+  if (!configStatus.configured || !supabaseAdmin) {
+    return configStatus;
+  }
+
+  try {
+    const { error } = await supabaseAdmin
+      .from('system_settings')
+      .select('id', { count: 'exact', head: true });
+
+    if (error) {
+      return {
+        configured: true,
+        status: 'degraded',
+        details: `Supabase reachable, query check returned: ${error.message}`,
+      };
+    }
+
+    return {
+      configured: true,
+      status: 'ready',
+      details: 'Supabase PostgreSQL connection verified.',
+    };
+  } catch (err) {
+    return {
+      configured: true,
+      status: 'error',
+      details:
+        err instanceof Error ? err.message : 'Supabase connectivity probe failed.',
+    };
+  }
+}

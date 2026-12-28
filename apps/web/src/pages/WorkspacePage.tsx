@@ -1,35 +1,58 @@
 import { Badge } from '@jd-ai/ui';
+import type {
+  AvatarAnimationState,
+  AvatarAssetConfig,
+  AvatarDisplayMode,
+  AvatarState,
+  ChatMessage,
+  ChatStatusResponse,
+  PersonalityMode,
+  SupportedLanguage,
+} from '@jd-ai/shared';
 import { AvatarStage } from '../modules/avatar/AvatarStage';
-import { useAvatarModule } from '../modules/avatar/useAvatarModule';
 import { ChatWorkspace } from '../modules/chat/ChatWorkspace';
-import { useChatModule } from '../modules/chat/useChatModule';
 
-export function WorkspacePage() {
-  const {
-    avatarState,
-    assetConfig,
-    configError,
-    setDisplayMode,
-    setAnimationState,
-  } = useAvatarModule();
+export interface WorkspacePageProps {
+  avatarState: AvatarState;
+  assetConfig: AvatarAssetConfig | null;
+  configError: string | null;
+  onDisplayModeChange: (mode: AvatarDisplayMode) => void;
+  onAnimationStateChange: (state: AvatarAnimationState) => void;
+  messages: ChatMessage[];
+  mode: PersonalityMode;
+  language: SupportedLanguage;
+  isSending: boolean;
+  error: string | null;
+  chatStatus: ChatStatusResponse | null;
+  statusLoading: boolean;
+  onModeChange: (mode: PersonalityMode) => void;
+  onLanguageChange: (language: SupportedLanguage) => void;
+  onSendMessage: (text: string) => Promise<void>;
+  onNewChat: () => void;
+  onClearConversation: () => void;
+  onDismissError: () => void;
+}
 
-  const {
-    messages,
-    mode,
-    language,
-    isSending,
-    error,
-    chatStatus,
-    statusLoading,
-    setMode,
-    setLanguage,
-    sendMessage,
-    clearConversation,
-    dismissError,
-  } = useChatModule({
-    onAvatarStateChange: setAnimationState,
-  });
-
+export function WorkspacePage({
+  avatarState,
+  assetConfig,
+  configError,
+  onDisplayModeChange,
+  onAnimationStateChange,
+  messages,
+  mode,
+  language,
+  isSending,
+  error,
+  chatStatus,
+  statusLoading,
+  onModeChange,
+  onLanguageChange,
+  onSendMessage,
+  onNewChat,
+  onClearConversation,
+  onDismissError,
+}: WorkspacePageProps) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -53,8 +76,8 @@ export function WorkspacePage() {
             avatarState={avatarState}
             assetConfig={assetConfig}
             configError={configError}
-            onDisplayModeChange={setDisplayMode}
-            onAnimationStateChange={setAnimationState}
+            onDisplayModeChange={onDisplayModeChange}
+            onAnimationStateChange={onAnimationStateChange}
           />
         </div>
         <div className="xl:col-span-7">
@@ -66,11 +89,12 @@ export function WorkspacePage() {
             error={error}
             chatStatus={chatStatus}
             statusLoading={statusLoading}
-            onModeChange={setMode}
-            onLanguageChange={setLanguage}
-            onSendMessage={sendMessage}
-            onClearConversation={clearConversation}
-            onDismissError={dismissError}
+            onModeChange={onModeChange}
+            onLanguageChange={onLanguageChange}
+            onSendMessage={onSendMessage}
+            onNewChat={onNewChat}
+            onClearConversation={onClearConversation}
+            onDismissError={onDismissError}
           />
         </div>
       </div>

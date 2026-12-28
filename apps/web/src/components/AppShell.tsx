@@ -3,20 +3,29 @@ import {
   Activity,
   Bot,
   Menu,
+  MessageSquare,
   MessageSquareCode,
+  Plus,
   Settings,
   Sparkles,
+  Trash2,
   UserCircle2,
   X,
 } from 'lucide-react';
 import { JD_AI_BRAND } from '@jd-ai/shared';
-import { Badge } from '@jd-ai/ui';
+import { Badge, Button } from '@jd-ai/ui';
+import type { ConversationThread } from '../modules/chat/useChatModule';
 
 export type NavTab = 'workspace' | 'dashboard' | 'identity' | 'settings';
 
 export interface AppShellProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
+  threads: ConversationThread[];
+  activeThreadId: string;
+  onNewChat: () => void;
+  onSelectThread: (threadId: string) => void;
+  onDeleteThread: (threadId: string) => void;
   children: ReactNode;
 }
 
@@ -27,11 +36,32 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Bot; badge?: st
   { id: 'settings', label: 'Preferences', icon: Settings, badge: 'Phase 2' },
 ];
 
-export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
+export function AppShell({
+  activeTab,
+  onSelectTab,
+  threads,
+  activeThreadId,
+  onNewChat,
+  onSelectThread,
+  onDeleteThread,
+  children,
+}: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleNavClick = (id: NavTab) => {
     onSelectTab(id);
+    setMobileOpen(false);
+  };
+
+  const handleSelectThread = (threadId: string) => {
+    onSelectThread(threadId);
+    onSelectTab('workspace');
+    setMobileOpen(false);
+  };
+
+  const handleNewChat = () => {
+    onNewChat();
+    onSelectTab('workspace');
     setMobileOpen(false);
   };
 
@@ -50,43 +80,62 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
             <span className="ml-2 text-[10px] text-amber-300 font-medium">PHASE 1</span>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setMobileOpen((prev) => !prev)}
-          aria-label="Toggle navigation"
-          className="rounded-xl border border-white/10 bg-white/5 p-2 text-zinc-200"
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="secondary" size="sm" onClick={handleNewChat}>
+            <Plus className="h-3.5 w-3.5" />
+            New
+          </Button>
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-label="Toggle navigation"
+            className="rounded-xl border border-white/10 bg-white/5 p-2 text-zinc-200"
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </header>
 
       {/* Sidebar (Desktop fixed, Mobile drawer) */}
       <aside
         className={`${
           mobileOpen ? 'fixed inset-y-0 left-0 z-40 flex' : 'hidden'
-        } lg:flex lg:sticky lg:top-0 lg:h-screen w-72 shrink-0 flex-col justify-between border-r border-white/10 bg-[#0b0b12]/95 backdrop-blur-2xl p-5`}
+        } lg:flex lg:sticky lg:top-0 lg:h-screen w-72 shrink-0 flex-col justify-between border-r border-white/10 bg-[#0b0b12]/95 backdrop-blur-2xl p-5 overflow-y-auto`}
       >
-        <div>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-amber-500 shadow-lg shadow-fuchsia-500/20">
-                <Sparkles className="h-5 w-5 text-white" />
+        <div className="space-y-5">
+          <div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-amber-500 shadow-lg shadow-fuchsia-500/20">
+                  <Sparkles className="h-5 w-5 text-white" />
+                </div>
+                <div>
+                  <h1 className="font-display text-lg font-bold tracking-tight text-white">
+                    {JD_AI_BRAND.name}
+                  </h1>
+                  <p className="text-[11px] text-zinc-400">{JD_AI_BRAND.ownerName}</p>
+                </div>
               </div>
-              <div>
-                <h1 className="font-display text-lg font-bold tracking-tight text-white">
-                  {JD_AI_BRAND.name}
-                </h1>
-                <p className="text-[11px] text-zinc-400">{JD_AI_BRAND.ownerName}</p>
-              </div>
+              <Badge tone="gold">v0.1</Badge>
             </div>
-            <Badge tone="gold">v0.1</Badge>
+
+            <p className="mt-3 text-xs text-zinc-400 leading-relaxed">
+              {JD_AI_BRAND.tagline}
+            </p>
           </div>
 
-          <p className="mt-4 text-xs text-zinc-400 leading-relaxed">
-            {JD_AI_BRAND.tagline}
-          </p>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            onClick={handleNewChat}
+            className="w-full"
+          >
+            <Plus className="h-4 w-4" />
+            New Chat
+          </Button>
 
-          <nav className="mt-6 space-y-1.5" aria-label="Main navigation">
+          <nav className="space-y-1.5" aria-label="Main navigation">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -110,9 +159,56 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
               );
             })}
           </nav>
+
+          {/* Conversation Sidebar */}
+          <div className="pt-3 border-t border-white/10">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                Conversations
+              </span>
+              <span className="text-[11px] font-mono text-zinc-500">
+                {threads.length}
+              </span>
+            </div>
+
+            <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
+              {threads.map((thread) => {
+                const isSelected = thread.id === activeThreadId && activeTab === 'workspace';
+                return (
+                  <div
+                    key={thread.id}
+                    className={`group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs transition ${
+                      isSelected
+                        ? 'bg-white/10 text-white border border-white/15'
+                        : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200 border border-transparent'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSelectThread(thread.id)}
+                      className="flex flex-1 items-center gap-2 text-left truncate"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5 shrink-0 text-violet-400" />
+                      <span className="truncate">{thread.title}</span>
+                    </button>
+                    {threads.length > 1 || thread.messages.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteThread(thread.id)}
+                        aria-label={`Delete conversation ${thread.title}`}
+                        className="opacity-70 hover:opacity-100 text-zinc-500 hover:text-rose-400 p-0.5 transition"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 text-xs space-y-1.5">
+        <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 text-xs space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-zinc-400">Architecture</span>
             <span className="font-mono text-fuchsia-300">Monorepo</span>

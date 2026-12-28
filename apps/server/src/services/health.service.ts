@@ -1,11 +1,11 @@
 import type { DashboardOverview, HealthResponse } from '@jd-ai/shared';
-import { getSupabaseStatus } from '../config/supabase.js';
+import { checkSupabaseConnectivity, getSupabaseStatus } from '../config/supabase.js';
 import { getAIStatus } from './ai.service.js';
 
-export const CURRENT_PHASE = 'Phase 1 — Foundation & Project Setup';
+export const CURRENT_PHASE = 'Phase 1 — Foundation & Chatbot Interface';
 
-export function getHealthSnapshot(): HealthResponse {
-  const supabase = getSupabaseStatus();
+export async function getHealthSnapshot(): Promise<HealthResponse> {
+  const supabase = await checkSupabaseConnectivity();
   const ai = getAIStatus();
 
   return {

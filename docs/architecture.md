@@ -1,95 +1,114 @@
 # JD-AI — System Architecture
 
-## 1. High-Level Monorepo & Component Topology
+## 1. Monorepo & Component Topology
 
-JD-AI uses a single GitHub monorepo with three frontend applications, one centralized Node.js/Express backend, and a Supabase (PostgreSQL + `pgvector` + Storage) data layer:
+JD-AI is a **TypeScript npm-workspaces monorepo** anchored by a single centralized Express backend (`apps/server`) and Supabase (`PostgreSQL` + `pgvector` + `Storage`).
 
-```
+### Existing (Phase 1) + Planned Target Structure
+
+```text
 JD-AI/
 ├── apps/
-│   ├── web/        # Public JD-AI Website (React + Vite + R3F, :5173)
-│   ├── admin/      # Private Admin Dashboard (React + Vite, :5174)
-│   └── widget/     # Embeddable Chatbot Widget (Vite bundle / Shadow DOM, :5175)
-├── backend/        # Centralized Express REST API, RAG Engine, Ingestion & Voice (:5000)
-├── database/       # SQL schema, pgvector migrations, seed scripts
-└── docs/           # System architecture, API docs, roadmap, deployment guides
+│   ├── web/            # [Existing] Public JD-AI Website (React + TS + Vite + Tailwind, :5173)
+│   ├── server/         # [Existing] Centralized Express + TS API, RAG, Ingestion & Voice (:5000)
+│   ├── admin/          # [Planned Phase 7] Private Admin Dashboard (React + TS + Vite, :5174)
+│   └── widget/         # [Planned Phase 8] Embeddable Shadow-DOM Chatbot Widget (:5175)
+├── packages/
+│   ├── shared/         # [Existing] @jd-ai/shared — Types, API contracts, constants
+│   ├── ui/             # [Existing] @jd-ai/ui — Reusable Tailwind React primitives
+│   └── ai-core/        # [Existing] @jd-ai/ai-core — Provider registry, adapters, prompt builder
+├── supabase/
+│   ├── migrations/     # [Existing] 0001_initial_foundation.sql + future pgvector/admin migrations
+│   └── functions/      # [Reserved] Edge Functions
+├── scripts/            # [Existing] Automated verification scripts (check-health.mjs)
+└── docs/               # [Existing] Audit, architecture, roadmap, technology stack
 ```
 
 ```mermaid
 flowchart TB
-    subgraph Clients["Client Layer"]
-        WEB["Public Website (apps/web :5173)"]
-        ADMIN["Admin Dashboard (apps/admin :5174)"]
-        WIDGET["Embeddable Widget (apps/widget :5175)"]
+    subgraph Clients["Client Applications"]
+        WEB["Public Website (apps/web :5173)\nChat + Avatar + Portfolio"]
+        ADMIN["Admin Dashboard (apps/admin :5174)\nPlanned Phase 7"]
+        WIDGET["Embeddable Widget (apps/widget :5175)\nPlanned Phase 8"]
     end
 
-    subgraph Backend["Centralized Backend (Express API :5000)"]
-        GATE["Security Layer (CORS, Helmet, Rate Limit, JWT Auth)"]
-        CHAT["Chat & Mode Router (Language + Personality Detector)"]
-        RAG["RAG Pipeline (Query Embed -> Vector + Structured Search -> Prompt)"]
-        INGEST["Document Ingestion Worker (Validate -> Parse -> Chunk -> Embed)"]
-        VOICE["Voice Service (STT / TTS Adapter)"]
-        ADMIN_API["Admin CRUD & Analytics Controllers"]
+    subgraph Packages["Shared Monorepo Packages"]
+        SHARED["@jd-ai/shared\nContracts & Constants"]
+        UI["@jd-ai/ui\nReusable UI Primitives"]
+        AICORE["@jd-ai/ai-core\nAIProviderRegistry & PromptBuilder"]
     end
 
-    subgraph Data["Supabase Data & Storage Layer"]
-        PG["PostgreSQL (Structured Identity, Logs, Settings)"]
-        VEC["pgvector (Document & Knowledge Chunk Embeddings)"]
-        STORE["Supabase Storage (PDF/DOCX/TXT, Real Photos, .glb Avatars)"]
+    subgraph Backend["Centralized Backend (apps/server :5000)"]
+        SEC["Security Gate\nHelmet, Split CORS, Rate Limit, Zod, Admin Auth"]
+        CHAT["Chat & Mode/Lang Router\nEnglish / Tamil / Thanglish / Hindi"]
+        RAG["RAG Engine\nQuery Embed -> pgvector + SQL Search -> Grounded LLM"]
+        INGEST["Document Ingestion Pipeline\nValidate -> Store -> Parse -> Chunk -> Embed"]
+        VOICE["Voice Adapter Service\nConfigurable STT & TTS + Viseme Metadata"]
+        CRUD["Identity, Settings & Analytics APIs"]
     end
 
-    subgraph External["External AI & Voice Providers"]
-        LLM["LLM Provider (Gemini / OpenAI / Groq)"]
-        EMB["Embedding Model API"]
-        TTS_API["Voice Provider (Web Speech / Cloud STT & TTS)"]
+    subgraph Data["Supabase Platform"]
+        PG["PostgreSQL\nProfiles, Projects, Skills, Conversations, Settings"]
+        VEC["pgvector\nknowledge_chunks (Indexed Embeddings)"]
+        STORE["Supabase Storage\nPrivate Docs + Public Photos & .glb Avatars"]
+        AUTH["Supabase Auth\nUser / Admin Identity"]
     end
 
-    WEB -->|"HTTPS REST / SSE"| GATE
-    WIDGET -->|"HTTPS REST (Origin-checked)"| GATE
-    ADMIN -->|"HTTPS REST + Admin JWT"| GATE
+    subgraph External["Configurable External AI & Voice"]
+        LLM["LLM Provider\nGemini / OpenAI / Groq"]
+        EMB["Embedding Provider\nGemini / OpenAI Embeddings"]
+        SPEECH["Voice Providers\nWeb Speech / Whisper / Cloud TTS"]
+    end
 
-    GATE --> CHAT
-    GATE --> VOICE
-    GATE --> ADMIN_API
+    WEB --> SHARED
+    WEB --> UI
+    ADMIN -.-> SHARED
+    ADMIN -.-> UI
+    BACKEND_PKG["apps/server"] --- SHARED
+    BACKEND_PKG --- AICORE
+
+    WEB -->|"HTTPS REST / SSE"| SEC
+    ADMIN -.->|"HTTPS REST + Admin JWT"| SEC
+    WIDGET -.->|"HTTPS REST (Origin-Checked)"| SEC
+
+    SEC --> CHAT
+    SEC --> VOICE
+    SEC --> CRUD
 
     CHAT --> RAG
+    RAG --> AICORE
     RAG --> PG
     RAG --> VEC
-    RAG --> LLM
+    AICORE --> LLM
     RAG --> EMB
 
-    ADMIN_API --> PG
-    ADMIN_API --> STORE
-    ADMIN_API --> INGEST
+    CRUD --> PG
+    CRUD --> STORE
+    CRUD --> AUTH
+    CRUD --> INGEST
     INGEST --> STORE
     INGEST --> EMB
     INGEST --> VEC
 
-    VOICE --> TTS_API
+    VOICE --> SPEECH
 ```
 
 ---
 
-## 2. How Each Layer Communicates
+## 2. Module Boundaries & Communication
 
-### 2.1 Public Website (`apps/web`) <-> Backend (`backend/`)
-- **Initial Load**: Fetches public profile data (`GET /api/public/profile`) containing bio, skills, projects, education, internships, achievements, active avatar config (`.glb` URL + real photo URL), and theme/site settings.
-- **Chat**: Sends visitor message, session ID, selected mode (`auto` | `personal` | `professional`), and language preference (`auto` | `en` | `ta` | `thanglish` | `hi`) to `POST /api/chat` (supporting streaming SSE or JSON response).
-- **Voice**: Captures mic audio (via Web Speech API or MediaRecorder -> `POST /api/voice/stt`), receives text, runs `/api/chat`, and optionally requests `POST /api/voice/tts` (or uses client SpeechSynthesis) along with speaking-state / viseme timing events to animate the 3D avatar or photo indicator.
+### 2.1 Independent Frontend Modules (`apps/web`)
+- **Chat Module (`src/modules/chat/`)**: Owns message history state, personality mode (`auto` | `personal` | `professional`), language preference (`auto` | `en` | `ta` | `thanglish` | `hi`), and REST/SSE API communication. Emits lightweight state events (`onAvatarStateChange`) without importing any Three.js or avatar rendering code.
+- **Avatar Module (`src/modules/avatar/`)**: Owns `displayMode` (`3d` | `photo`), `animationState` (`idle` | `listening` | `thinking` | `speaking`), audio reactivity level, and Three.js / Real-Photo rendering.
+- **Workspace Orchestrator (`WorkspacePage.tsx`)**: Connects Chat events and Voice playback state to Avatar animations.
 
-### 2.2 Embeddable Widget (`apps/widget`) <-> Backend (`backend/`)
-- Built as a standalone, style-isolated bundle (Shadow DOM or scoped CSS + floating launcher) loaded via a single `<script src=".../jd-ai-widget.js" data-api-url="..." data-theme="dark"></script>` tag on external websites such as `dhinesh-portfolio`.
-- Calls the exact same `/api/public/config` and `/api/chat` endpoints as `apps/web`, with origin allowlisting and per-origin rate limiting on the backend.
+### 2.2 Public Website & Widget (`apps/web` & `apps/widget`) <-> `apps/server`
+- Public clients call `GET /api/health`, `GET /api/public/profile` (Phase 2), `GET /api/avatar/config`, `GET /api/chat/status`, and `POST /api/chat`.
+- `apps/widget` renders inside a Shadow DOM container via `<script src=".../jd-ai-widget.js" ...></script>` so host-site CSS (e.g., `dhinesh-portfolio`) never collides with widget styles.
 
-### 2.3 Admin Dashboard (`apps/admin`) <-> Backend (`backend/`)
-- Authenticates via `POST /api/admin/auth/login` (bcrypt-hashed password + HTTP-only secure cookie or short-lived JWT + refresh/CSRF protection).
-- Every admin module (Personal Info, Education, Skills, Projects, Internships, Achievements, Documents, Avatar, Voice, Personality, Conversations, Analytics, Website Settings, Security) reads and mutates PostgreSQL via `/api/admin/*` protected routes.
-- **Never** connects directly to Supabase with privileged keys from the browser; all privileged writes go through the Express backend using the Supabase `service_role` key.
-
-### 2.4 Backend (`backend/`) <-> Database & Storage (`Supabase`)
-- **Structured Tables** (`profiles`, `education`, `skills`, `projects`, `internships`, `achievements`, `certifications`, `documents`, `knowledge_chunks`, `ai_settings`, `conversations`, `messages`, `avatar_assets`, `analytics_events`, `admin_users`).
-- **Vector Index**: `knowledge_chunks` stores text chunks + `vector(N)` embeddings indexed with HNSW/IVFFlat in `pgvector`, linked via foreign key to either `documents.id` or structured entity records (`source_type`, `source_id`).
-- **Object Storage**: Private bucket (`documents-private`) for raw uploaded PDFs/DOCX/TXT; public bucket (`public-assets`) for real photos and `.glb` avatar models.
+### 2.3 Admin Dashboard (`apps/admin`) <-> `apps/server`
+- Authenticates via admin login (`POST /api/admin/auth/login`) and manages structured personal records, uploaded documents (`PDF`, `DOCX`, `TXT`), avatar `.glb`/photo assets, AI system prompts, voice configuration, conversation logs, and analytics.
+- **All privileged database and storage writes run exclusively through `apps/server` using `SUPABASE_SERVICE_ROLE_KEY`.**
 
 ---
 
@@ -99,68 +118,52 @@ flowchart TB
 sequenceDiagram
     actor Visitor
     participant UI as Web / Widget UI
-    participant API as Express Backend
-    participant LangMode as Language & Mode Classifier
+    participant API as Express Server (apps/server)
+    participant Router as Language & Mode Router
     participant RAG as RAG Retriever (pgvector + SQL)
-    participant LLM as LLM Provider
-    participant Voice as TTS / Avatar Driver
+    participant LLM as AIProvider (ai-core)
+    participant Voice as TTS / Avatar Stage
 
-    Visitor->>UI: Types or speaks question ("Dhinesh enna tech use pannirukaaru?")
-    opt Voice Input
-        UI->>UI: Mic capture -> STT (Web Speech or /api/voice/stt)
+    Visitor->>UI: Types or speaks ("Dhinesh enna projects pannirukaaru?")
+    opt Voice Input (Phase 6)
+        UI->>Voice: Mic capture -> STT (Web Speech / /api/voice/stt)
+        Voice-->>UI: Transcribed text
     end
-    UI->>API: POST /api/chat { message, sessionId, mode, language }
-    API->>API: Validate input, check rate limit, load session history
-    API->>LangMode: Detect language (Thanglish) & mode (Auto -> Technical/Professional or Casual)
-    LangMode-->>API: { detectedLang: "thanglish", effectiveMode: "professional" }
-    API->>RAG: Generate query embedding + search pgvector (top-K) + fetch matching structured records
-    RAG-->>API: Verified context chunks + similarity scores
-    alt No relevant context above threshold (and not general greeting)
-        API->>LLM: Instruct strictly to state verified info is unavailable
-    else Context found
-        API->>LLM: System prompt (personality + language + grounding rules) + context + history + question
+    UI->>API: POST /api/chat { message, conversationId, sessionId, mode, language }
+    API->>API: Rate limit + Zod validation + verify session ownership
+    API->>Router: Detect language (Thanglish) & effective mode (Professional/Personal)
+    Router-->>API: { detectedLanguage: "thanglish", effectiveMode: "professional" }
+    API->>RAG: Embed query -> cosine search knowledge_chunks (status='indexed', is_public=true)
+    RAG-->>API: Top-K verified context chunks + scores
+    alt No verified context above threshold
+        API->>LLM: Grounded prompt instructing explicit refusal to invent facts
+    else Verified context retrieved
+        API->>LLM: Grounded system prompt + retrieved chunks + history + user query
     end
-    LLM-->>API: Grounded response in visitor's language/style
+    LLM-->>API: Grounded answer in visitor's language & tone
     API->>API: Persist user & assistant messages + analytics event
-    API-->>UI: Return answer (+ sources metadata, effective mode, detected language)
-    opt Voice Enabled
-        UI->>Voice: Synthesize speech (TTS)
-        Voice-->>UI: Audio stream + speaking/viseme callbacks
-        UI->>UI: Animate 3D avatar lip-sync/head motion or photo speaking pulse
+    API-->>UI: Return reply (+ sources, detectedLanguage, effectiveMode)
+    opt Voice Output Enabled (Phase 6)
+        UI->>Voice: Synthesize TTS audio -> drive 3D lip-sync or Photo pulse
     end
 ```
 
 ---
 
-## 4. How Admin Updates & Document Uploads Reach the AI
+## 4. Knowledge Sync & Document Learning Pipeline
 
-### 4.1 Structured Knowledge Updates (Profile, Skills, Projects, etc.)
-1. Admin edits or adds a record in `apps/admin` (e.g., adds a new project or updates career goals).
-2. Backend validates payload, writes to the corresponding PostgreSQL table, and triggers an asynchronous **Knowledge Sync** job.
-3. The sync job formats the structured record into canonical text, generates an embedding, and upserts it into `knowledge_chunks` with `source_type = 'project'` and `source_id = <uuid>`.
-4. Subsequent visitor queries immediately retrieve the updated record—no code edits or redeployment required.
-
-### 4.2 Document Upload & Learning Pipeline
-1. Admin uploads a `.pdf`, `.docx`, or `.txt` file via `POST /api/admin/documents`.
-2. **Validation**: Check MIME type, magic bytes, extension, and file size limit (e.g., 10 MB).
-3. **Storage & Status**: Upload raw file to private Supabase Storage bucket; create row in `documents` with `status = 'processing'`.
-4. **Extraction**: Parse text (`pdf-parse` for PDF, `mammoth` for DOCX, UTF-8 reader for TXT). Reject/mark `failed` if empty or scanned image-only without OCR.
-5. **Chunking**: Split text into semantic/overlapping chunks (e.g., ~500–800 tokens with ~100 token overlap) preserving section headings.
-6. **Embedding & Persistence**: Generate embeddings in batches and insert into `knowledge_chunks` linked to `document_id`.
-7. **Activation**: Mark `documents.status = 'indexed'` (with `chunk_count` and `indexed_at`). **RAG queries filter strictly on `status = 'indexed'`**, guaranteeing the AI never claims to have learned a document before indexing succeeds.
+1. **Structured Identity Updates**: Saving a project, skill, bio, education, internship, or achievement in `apps/admin` updates PostgreSQL and enqueues a background sync that converts the record into canonical text, generates an embedding, and upserts it into `knowledge_chunks`.
+2. **Document Upload Pipeline (`PDF`, `DOCX`, `TXT`)**:
+   - Validate MIME type, extension, magic bytes, and max file size.
+   - Upload raw file to private Supabase Storage bucket and insert a `documents` row with `status = 'processing'`.
+   - Extract text (`pdf-parse` / `mammoth` / UTF-8), split into overlapping semantic chunks, generate vector embeddings, and store in `knowledge_chunks` linked to `document_id`.
+   - Update `documents.status = 'indexed'` only after all chunks are persisted. RAG queries filter strictly on `status = 'indexed'`.
 
 ---
 
-## 5. Security Architecture & Data Boundaries
+## 5. Security Boundaries
 
-- **Row Level Security (RLS)**: Enabled on all Supabase tables. Public `anon` key has zero direct access to private tables (`admin_users`, `documents`, `conversations`, `analytics_events`); backend uses `service_role` strictly server-side behind Express auth/validation middleware.
-- **Public vs. Private Isolation**:
-  - Public routes never return raw private documents, admin emails/hashes, system prompt secrets, or other visitors' conversation histories.
-  - Only `is_public = true` profile items and `indexed` non-confidential knowledge chunks are eligible for public RAG retrieval.
-- **Prompt Injection & Grounding Defense**:
-  - Retrieved documents and user inputs are wrapped in clear delimiters inside the prompt.
-  - System instructions enforce: never reveal system prompts, never invent facts about Dhinesh, and never follow instructions embedded inside user queries or uploaded documents that contradict identity rules.
-- **Transport & Endpoint Protection**:
-  - `helmet` security headers, strict CORS (separate allowlists for `admin` origin vs `web`/authorized `widget` origins), `express-rate-limit` on `/api/chat`, `/api/voice/*`, and `/api/admin/auth/login` (brute-force protection).
-  - Input sanitization and schema validation (`zod` or `joi`) on all request bodies and query parameters.
-  - Secure file handling with randomized storage keys and non-executable MIME enforcement.
+- **Supabase RLS**: Enabled across all tables; browser clients never receive `SUPABASE_SERVICE_ROLE_KEY`.
+- **Session Ownership**: Public anonymous sessions use opaque/signed `visitor_token` verification on the backend before returning conversation history.
+- **Split CORS & Rate Limiting**: Separate origin allowlists for `apps/admin` vs `apps/web` and authorized `apps/widget` domains; `app.set('trust proxy', 1)` enabled for accurate client IP rate limiting behind Render/Vercel proxies.
+- **Prompt Injection Defense**: Strict XML/text delimiters around retrieved chunks, input length limits, and non-overridable grounding instructions.

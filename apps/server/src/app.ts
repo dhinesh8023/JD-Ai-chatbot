@@ -12,6 +12,7 @@ import { healthRouter } from './routes/health.routes.js';
 export function createApp() {
   const app = express();
 
+  app.set('trust proxy', 1);
   app.use(helmet());
   app.use(corsMiddleware);
   app.use(express.json({ limit: '1mb' }));
