@@ -8,6 +8,7 @@ import { avatarRouter } from './routes/avatar.routes.js';
 import { chatRouter } from './routes/chat.routes.js';
 import { dashboardRouter } from './routes/dashboard.routes.js';
 import { healthRouter } from './routes/health.routes.js';
+import { knowledgeRouter } from './routes/knowledge.routes.js';
 
 export function createApp() {
   const app = express();
@@ -46,6 +47,7 @@ export function createApp() {
   app.use('/api/chat', chatRouter);
   app.use('/api/avatar', avatarRouter);
   app.use('/api/dashboard', dashboardRouter);
+  app.use('/api/knowledge', knowledgeRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

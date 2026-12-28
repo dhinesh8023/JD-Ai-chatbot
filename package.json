@@ -16,7 +16,8 @@
     "dev:server": "npm run dev --workspace=@jd-ai/server",
     "dev:web": "npm run dev --workspace=@jd-ai/web",
     "dev": "concurrently -n SERVER,WEB -c magenta,cyan \"npm run dev:server\" \"npm run dev:web\"",
-    "test:health": "node scripts/check-health.mjs"
+    "test:health": "node scripts/check-health.mjs",
+    "test:knowledge": "node scripts/test-knowledge-phase2.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

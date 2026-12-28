@@ -42,3 +42,8 @@ coverage/
 .vite/
 .turbo/
 .cache/
+
+# Local development fallback data & uploaded test files
+apps/server/.local-data/
+apps/server/uploads/
+

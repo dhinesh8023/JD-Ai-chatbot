@@ -22,9 +22,12 @@ const envSchema = z.object({
   SUPABASE_URL: z.string().optional().default(''),
   SUPABASE_ANON_KEY: z.string().optional().default(''),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional().default(''),
+  SUPABASE_STORAGE_BUCKET: z.string().default('knowledge-documents'),
 
   AI_PROVIDER: z.enum(['gemini', 'openai']).default('gemini'),
   AI_MODEL: z.string().optional().default(''),
+  EMBEDDING_PROVIDER: z.enum(['gemini', 'openai', 'local']).default('gemini'),
+  EMBEDDING_MODEL: z.string().optional().default(''),
   GEMINI_API_KEY: z.string().optional().default(''),
   OPENAI_API_KEY: z.string().optional().default(''),
 });

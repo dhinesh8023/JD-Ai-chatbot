@@ -2,7 +2,7 @@ import type { DashboardOverview, HealthResponse } from '@jd-ai/shared';
 import { checkSupabaseConnectivity, getSupabaseStatus } from '../config/supabase.js';
 import { getAIStatus } from './ai.service.js';
 
-export const CURRENT_PHASE = 'Phase 1 — Foundation & Chatbot Interface';
+export const CURRENT_PHASE = 'Phase 2 — Personal Knowledge Management';
 
 export async function getHealthSnapshot(): Promise<HealthResponse> {
   const supabase = await checkSupabaseConnectivity();
@@ -67,10 +67,13 @@ export function getDashboardOverview(): DashboardOverview {
       },
       {
         id: 'supabase-db',
-        name: 'Supabase PostgreSQL & RLS',
-        status: supabase.configured ? 'active' : 'foundation',
-        phaseTarget: 'Phase 1 -> Phase 2',
-        description: 'Initial SQL schema & RLS policies ready; pgvector knowledge base arrives in Phase 2.',
+        name: 'Personal Knowledge & pgvector',
+        status: 'active',
+        phaseTarget: 'Phase 2',
+        description:
+          supabase.configured
+            ? 'Supabase PostgreSQL + pgvector knowledge base, 13 categories, and document pipeline active.'
+            : '13-category knowledge CRUD, 10-step document pipeline & 768d vector store active via local fallback (set SUPABASE_URL for cloud pgvector).',
       },
       {
         id: 'ai-core',

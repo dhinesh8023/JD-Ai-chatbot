@@ -108,8 +108,9 @@ npm run build
 # 2. Typecheck all workspaces
 npm run typecheck
 
-# 3. Start backend and run automated endpoint smoke tests (/api/health, /api/chat/status, /api/avatar/config, /api/dashboard/overview, POST /api/chat validation)
+# 3. Start backend and run automated endpoint smoke tests + Phase 2 knowledge tests
 npm run test:health
+npm run test:knowledge
 ```
 
 ---
@@ -123,8 +124,14 @@ npm run test:health
 - **Express Backend**: `trust proxy`, Helmet, CORS, rate limiting, Zod validation, centralized error handling, Supabase connectivity check, modular `AIProviderRegistry`, `/api/health`, `/api/dashboard/overview`, `/api/chat/status`, `/api/chat`, and `/api/avatar/config`.
 - **Supabase Database Foundation**: Migrations `0001` & `0002` covering users, sessions, conversations, messages, chat summaries, knowledge documents, and system settings with RLS.
 
+### Completed in Phase 2
+- **13 Knowledge Categories**: Personal Introduction, Academic Background, Technical Skills, Programming Languages, Frameworks & Libraries, Projects, Internships, Certifications, Achievements, Career Goals, Hobbies & Interests, Professional Experience, Portfolio & Social Links.
+- **Knowledge CRUD & Synchronization**: Add, edit, delete, categorize, search, preview, verify, and toggle public/private visibility with automatic chunk & vector synchronization.
+- **10-Step Document Processing Pipeline**: Upload `.pdf`, `.docx`, `.txt`, `.md`, `.json` → validation → secure storage → extraction (`pdf-parse`, `mammoth`, UTF-8) → cleaning → chunking → metadata → 768-dim embeddings → vector storage → status tracking.
+- **Verification & Privacy Guardrails**: Distinguishes `verified`, `unverified`, `outdated`, `missing`, and private items, blocking non-verified or private chunks from public retrieval (`match_knowledge_chunks` + local vector store).
+- **Supabase Migration**: `0003_personal_knowledge_and_pgvector.sql` + `supabase/seed.sql`.
+
 ### Pending (Upcoming Phases)
-- **Phase 2**: Live Supabase personal knowledge CRUD + `pgvector` + document upload & embedding pipeline
 - **Phase 3**: Live RAG retrieval & LLM inference (no hardcoded fake answers)
 - **Phase 4**: Multilingual (English / Tamil / Thanglish / Hindi) & personality intelligence
 - **Phase 5–6**: Three.js 3D `.glb` + Real-Photo avatar rendering & Voice STT/TTS lip-sync

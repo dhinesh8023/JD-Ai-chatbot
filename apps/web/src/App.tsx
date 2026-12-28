@@ -3,6 +3,7 @@ import { AppShell, type NavTab } from './components/AppShell';
 import { useAvatarModule } from './modules/avatar/useAvatarModule';
 import { useChatModule } from './modules/chat/useChatModule';
 import { DashboardPage } from './pages/DashboardPage';
+import { KnowledgePage } from './pages/KnowledgePage';
 import { ModuleFoundationPage } from './pages/ModuleFoundationPage';
 import { WorkspacePage } from './pages/WorkspacePage';
 
@@ -74,19 +75,7 @@ export function App() {
 
       {activeTab === 'dashboard' ? <DashboardPage /> : null}
 
-      {activeTab === 'identity' ? (
-        <ModuleFoundationPage
-          title="Identity Profile"
-          phase="Phase 2"
-          description="Database schema (user_profiles, knowledge_documents) and RLS policies are ready. Live biography, skills, projects, education, and document uploads activate in Phase 2."
-          plannedCapabilities={[
-            'Personal biography & career summary',
-            'Technical skills & verified projects',
-            'Education, internships & certifications',
-            'Document ingestion (PDF, DOCX, TXT)',
-          ]}
-        />
-      ) : null}
+      {activeTab === 'identity' ? <KnowledgePage /> : null}
 
       {activeTab === 'settings' ? (
         <ModuleFoundationPage

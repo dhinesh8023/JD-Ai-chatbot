@@ -31,9 +31,9 @@ export interface AppShellProps {
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Bot; badge?: string }> = [
   { id: 'workspace', label: 'AI Twin Workspace', icon: MessageSquareCode },
+  { id: 'identity', label: 'Knowledge Base', icon: UserCircle2, badge: 'Phase 2' },
   { id: 'dashboard', label: 'System Dashboard', icon: Activity },
-  { id: 'identity', label: 'Identity Profile', icon: UserCircle2, badge: 'Phase 2' },
-  { id: 'settings', label: 'Preferences', icon: Settings, badge: 'Phase 2' },
+  { id: 'settings', label: 'Preferences', icon: Settings, badge: 'Phase 2+' },
 ];
 
 export function AppShell({
@@ -215,7 +215,7 @@ export function AppShell({
           </div>
           <div className="flex items-center justify-between">
             <span className="text-zinc-400">Current Stage</span>
-            <span className="font-medium text-amber-300">Phase 1</span>
+            <span className="font-medium text-amber-300">Phase 2</span>
           </div>
         </div>
       </aside>
