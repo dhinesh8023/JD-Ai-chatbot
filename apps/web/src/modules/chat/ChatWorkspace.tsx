@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   BookOpen,
   Bot,
@@ -175,6 +175,13 @@ export function ChatWorkspace({
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = messagesContainerRef.current;
+    if (!el || messages.length === 0) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, [messages.length, isSending]);
 
   const handleConfirmTranscriptSend = async () => {
     const cleaned = transcriptPreview.trim();
@@ -208,7 +215,7 @@ export function ChatWorkspace({
   return (
     <Card
       glow
-      className="flex flex-col h-full min-h-[540px] sm:min-h-[600px] p-3 sm:p-5 min-w-0"
+      className="flex flex-col h-full min-h-[480px] sm:min-h-[580px] xl:max-h-[780px] p-3 sm:p-5 min-w-0"
     >
       {/* Top Toolbar */}
       <div className="flex flex-col gap-3 pb-3.5 sm:pb-4 border-b border-white/10">
@@ -373,25 +380,35 @@ export function ChatWorkspace({
       </div>
 
       {/* Chat Message Area / Welcome Screen */}
-      <div className="flex-1 overflow-y-auto py-4 space-y-4 min-w-0">
+      <div
+        ref={messagesContainerRef}
+        role="log"
+        aria-label="Conversation messages"
+        aria-live="polite"
+        className="flex-1 overflow-y-auto py-3 sm:py-4 space-y-4 min-w-0 pr-0.5"
+      >
         {messages.length === 0 ? (
           <div className="space-y-5 py-1">
             {/* Welcome Screen Hero Card */}
-            <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-violet-950/40 via-[#12121c] to-fuchsia-950/25 p-4 sm:p-6 text-center space-y-3">
-              <div className="mx-auto flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-amber-500 shadow-lg shadow-fuchsia-500/25">
-                <Sparkles className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
+            <div className="relative overflow-hidden rounded-2xl border border-fuchsia-400/20 bg-gradient-to-br from-violet-950/50 via-[#12121d] to-fuchsia-950/30 p-4 sm:p-6 text-center space-y-3 shadow-inner shadow-violet-500/10">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-16 right-8 h-32 w-32 rounded-full bg-amber-400/10 blur-2xl"
+              />
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-amber-500 shadow-lg shadow-fuchsia-500/30 ring-1 ring-white/20">
+                <Sparkles className="h-6 w-6 text-white" />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 relative">
                 <h3 className="font-display text-base sm:text-xl font-bold text-white break-words">
                   Hey! I&apos;m JD-AI, the digital twin of Dhinesh Jayavel.
                 </h3>
-                <p className="mx-auto max-w-lg text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                <p className="mx-auto max-w-lg text-xs sm:text-sm text-zinc-200/90 leading-relaxed">
                   Ask me anything about my skills, projects, education, experience, or interests.
                 </p>
               </div>
 
-              <div className="pt-1 flex flex-wrap items-center justify-center gap-1.5">
+              <div className="pt-1 flex flex-wrap items-center justify-center gap-1.5 relative">
                 <Badge tone="gold">Multi-Turn Memory &amp; Streaming</Badge>
                 <Badge tone="magenta">English • Tamil • Thanglish • Hindi</Badge>
               </div>
@@ -399,7 +416,7 @@ export function ChatWorkspace({
 
             {/* Suggested Questions */}
             <div>
-              <p className="mb-2.5 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+              <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                 Suggested Questions
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -409,10 +426,10 @@ export function ChatWorkspace({
                     type="button"
                     disabled={isSending}
                     onClick={() => void onSendMessage(question)}
-                    className="group flex items-center justify-between gap-2 text-left rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-xs text-zinc-200 hover:border-fuchsia-400/45 hover:bg-violet-500/10 hover:text-white transition-all min-h-[42px]"
+                    className="group flex items-center justify-between gap-2.5 text-left rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-xs text-zinc-100 hover:border-fuchsia-400/50 hover:bg-gradient-to-r hover:from-violet-600/15 hover:to-fuchsia-600/10 hover:text-white transition-all min-h-[46px]"
                   >
                     <span className="break-words">{question}</span>
-                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-zinc-500 group-hover:text-amber-400 transition-colors" />
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-zinc-400 group-hover:text-amber-300 transition-colors" />
                   </button>
                 ))}
               </div>
@@ -425,24 +442,27 @@ export function ChatWorkspace({
             return (
               <div
                 key={msg.id}
-                className={`flex items-start gap-2.5 sm:gap-3 ${
+                className={`flex items-start gap-2 sm:gap-3 ${
                   isUser ? 'justify-end' : 'justify-start'
                 }`}
               >
                 {!isUser ? (
-                  <div className="mt-0.5 flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-violet-600/20 border border-violet-500/30 text-fuchsia-300">
+                  <div
+                    aria-hidden="true"
+                    className="mt-0.5 flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600/30 to-fuchsia-600/20 border border-violet-400/35 text-fuchsia-200 shadow-sm"
+                  >
                     <Bot className="h-4 w-4" />
                   </div>
                 ) : null}
 
                 <div
-                  className={`max-w-[88%] sm:max-w-[82%] min-w-0 rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm leading-relaxed space-y-2 ${
+                  className={`max-w-[88%] sm:max-w-[82%] min-w-0 rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm leading-relaxed space-y-2 transition-all duration-200 ${
                     isUser
-                      ? 'bg-gradient-to-r from-violet-600/90 to-fuchsia-600/90 text-white shadow-md shadow-fuchsia-500/15'
-                      : 'bg-white/[0.05] border border-white/10 text-zinc-100'
+                      ? 'bg-gradient-to-br from-violet-600 via-fuchsia-600 to-pink-600/95 text-white shadow-md shadow-fuchsia-500/20 border border-fuchsia-300/25'
+                      : 'bg-[#161624]/90 border border-white/[0.1] text-zinc-100 shadow-md shadow-black/30'
                   }`}
                 >
-                  <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                  <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{msg.content}</p>
 
                   {/* Source Attribution */}
                   {!isUser && msg.sources && msg.sources.length > 0 ? (
@@ -532,8 +552,9 @@ export function ChatWorkspace({
                         <button
                           type="button"
                           onClick={() => void handleCopy(msg.id, msg.content)}
+                          aria-label={copiedId === msg.id ? 'Copied response' : 'Copy response'}
                           title="Copy response"
-                          className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white transition"
+                          className="min-h-[30px] min-w-[30px] flex items-center justify-center rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white transition"
                         >
                           {copiedId === msg.id ? (
                             <Check className="h-3.5 w-3.5 text-emerald-400" />
@@ -544,8 +565,10 @@ export function ChatWorkspace({
                         <button
                           type="button"
                           onClick={() => onFeedback(msg.id, 'up')}
+                          aria-label="Mark response helpful"
+                          aria-pressed={msg.feedback === 'up'}
                           title="Helpful response"
-                          className={`rounded-lg p-1.5 transition ${
+                          className={`min-h-[30px] min-w-[30px] flex items-center justify-center rounded-lg p-1.5 transition ${
                             msg.feedback === 'up'
                               ? 'bg-emerald-500/20 text-emerald-300'
                               : 'text-zinc-400 hover:bg-white/10 hover:text-white'
@@ -556,8 +579,10 @@ export function ChatWorkspace({
                         <button
                           type="button"
                           onClick={() => onFeedback(msg.id, 'down')}
+                          aria-label="Mark response unhelpful"
+                          aria-pressed={msg.feedback === 'down'}
                           title="Needs improvement"
-                          className={`rounded-lg p-1.5 transition ${
+                          className={`min-h-[30px] min-w-[30px] flex items-center justify-center rounded-lg p-1.5 transition ${
                             msg.feedback === 'down'
                               ? 'bg-rose-500/20 text-rose-300'
                               : 'text-zinc-400 hover:bg-white/10 hover:text-white'
@@ -570,8 +595,9 @@ export function ChatWorkspace({
                             type="button"
                             disabled={isSending}
                             onClick={() => void onRegenerate(msg.id)}
+                            aria-label="Regenerate response"
                             title="Regenerate response"
-                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10 hover:text-white transition disabled:opacity-50"
+                            className="inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10 hover:text-white transition disabled:opacity-50"
                           >
                             <RefreshCw className="h-3 w-3" />
                             <span>Regenerate</span>
@@ -580,7 +606,7 @@ export function ChatWorkspace({
                       </div>
                     </div>
                   ) : (
-                    <p className="text-[10px] text-fuchsia-100/75 text-right">
+                    <p className="text-[10px] text-fuchsia-100/80 text-right">
                       {formatTime(msg.createdAt)}
                     </p>
                   )}
@@ -591,7 +617,7 @@ export function ChatWorkspace({
                   msg.followUpSuggestions &&
                   msg.followUpSuggestions.length > 0 ? (
                     <div className="pt-2 space-y-1.5">
-                      <p className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+                      <p className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">
                         Suggested Follow-ups
                       </p>
                       <div className="flex flex-wrap gap-1.5">
@@ -601,7 +627,7 @@ export function ChatWorkspace({
                             type="button"
                             disabled={isSending}
                             onClick={() => void onSendMessage(q)}
-                            className="rounded-lg border border-fuchsia-500/30 bg-fuchsia-500/10 px-2.5 py-1 text-left text-[11px] text-fuchsia-200 hover:bg-fuchsia-500/20 transition"
+                            className="min-h-[34px] rounded-lg border border-fuchsia-500/30 bg-fuchsia-500/10 px-2.5 py-1.5 text-left text-[11px] text-fuchsia-100 hover:bg-fuchsia-500/20 transition"
                           >
                             {q}
                           </button>
@@ -612,7 +638,10 @@ export function ChatWorkspace({
                 </div>
 
                 {isUser ? (
-                  <div className="mt-0.5 flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-white/10 border border-white/10 text-zinc-200">
+                  <div
+                    aria-hidden="true"
+                    className="mt-0.5 flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-white/10 border border-white/15 text-zinc-100"
+                  >
                     <User className="h-4 w-4" />
                   </div>
                 ) : null}
@@ -623,17 +652,24 @@ export function ChatWorkspace({
 
         {/* Typing Indicator */}
         {isSending ? (
-          <div className="flex items-center gap-3 pl-1">
-            <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-600/20 border border-violet-500/30 text-fuchsia-300">
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center gap-3 pl-1"
+          >
+            <div
+              aria-hidden="true"
+              className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-600/25 border border-violet-500/35 text-fuchsia-300"
+            >
               <Bot className="h-3.5 w-3.5" />
             </div>
-            <div className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs text-zinc-300">
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-fuchsia-400/20 bg-gradient-to-r from-violet-950/50 to-fuchsia-950/30 backdrop-blur-md px-3.5 py-2 text-xs text-zinc-200 shadow-sm">
               <span className="flex gap-1" aria-hidden="true">
-                <span className="h-1.5 w-1.5 rounded-full bg-fuchsia-400 animate-bounce [animation-delay:-0.3s]" />
-                <span className="h-1.5 w-1.5 rounded-full bg-violet-400 animate-bounce [animation-delay:-0.15s]" />
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-bounce" />
+                <span className="h-1.5 w-1.5 rounded-full bg-fuchsia-400 animate-bounce motion-reduce:animate-none [animation-delay:-0.3s]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-violet-400 animate-bounce motion-reduce:animate-none [animation-delay:-0.15s]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-bounce motion-reduce:animate-none" />
               </span>
-              <span>JD-AI is thinking &amp; retrieving context...</span>
+              <span>JD-AI is thinking &amp; retrieving verified context...</span>
             </div>
           </div>
         ) : null}
@@ -854,10 +890,10 @@ export function ChatWorkspace({
         </div>
       ) : null}
 
-      {/* Message Input Composer */}
+      {/* Message Input Composer (sticky & keyboard-safe on mobile) */}
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="flex items-center gap-1.5 sm:gap-2 rounded-2xl border border-white/10 bg-black/45 p-1.5 sm:p-2 focus-within:border-fuchsia-500/50 transition"
+        className="sticky bottom-0 z-10 mt-2 flex items-center gap-1.5 sm:gap-2 rounded-2xl border border-white/15 bg-[#0c0c14]/95 backdrop-blur-xl p-1.5 sm:p-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-lg shadow-black/40 focus-within:border-fuchsia-400/60 transition"
       >
         <button
           type="button"
@@ -881,12 +917,12 @@ export function ChatWorkspace({
                 ? 'Stop listening and preview text'
                 : `Speak in ${voiceSettings.speechLocale}`
           }
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
             recordingStatus === 'recording'
-              ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200 animate-pulse shadow-md shadow-emerald-500/20'
+              ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200 animate-pulse motion-reduce:animate-none shadow-md shadow-emerald-500/20'
               : !sttSupported
-                ? 'border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
-                : 'border-white/10 bg-white/5 text-zinc-200 hover:border-fuchsia-400/50 hover:bg-fuchsia-500/15 hover:text-fuchsia-200'
+                ? 'border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                : 'border-white/15 bg-white/[0.06] text-zinc-100 hover:border-fuchsia-400/50 hover:bg-fuchsia-500/15 hover:text-fuchsia-200'
           }`}
         >
           {recordingStatus === 'recording' ? (
@@ -902,8 +938,9 @@ export function ChatWorkspace({
           type="text"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
+          aria-label="Message JD-AI"
           placeholder="Ask follow-ups or anything about Dhinesh..."
-          className="min-w-0 flex-1 bg-transparent px-2 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none"
+          className="min-w-0 min-h-[40px] flex-1 bg-transparent px-2 text-[15px] sm:text-sm text-white placeholder:text-zinc-400 focus:outline-none"
         />
 
         {isSending ? (
@@ -912,7 +949,8 @@ export function ChatWorkspace({
             variant="danger"
             size="sm"
             onClick={onStopGeneration}
-            className="min-h-[36px] shrink-0"
+            aria-label="Stop AI generation"
+            className="min-h-[40px] px-3 shrink-0"
           >
             <Square className="h-3.5 w-3.5" />
             <span>Stop</span>
@@ -922,10 +960,11 @@ export function ChatWorkspace({
             type="submit"
             size="sm"
             disabled={!draft.trim()}
-            className="min-h-[36px] shrink-0"
+            aria-label="Send message"
+            className="min-h-[40px] px-3.5 shrink-0"
           >
             <Send className="h-3.5 w-3.5" />
-            <span className="hidden xs:inline sm:inline">Send</span>
+            <span className="hidden sm:inline">Send</span>
           </Button>
         )}
       </form>

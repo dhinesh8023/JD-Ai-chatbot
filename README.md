@@ -184,6 +184,11 @@ npm run test:security
 - **AI Prompt Injection & Upload Security**: `ai-guard.ts` (`detectPromptInjectionAndAbuse`, `sanitizeRetrievedContext`, `validateAndRedactAIOutput`) + System Prompt Rule 14 + `document-pipeline.service.ts` checks blocking path-traversal names, disguised PE/ELF/NUL-byte payloads, and malformed JSON.
 - **Performance, Pagination, Monitoring & Backups**: LRU+TTL `EmbeddingService` cache, endpoint pagination across conversations/items/documents, `Cache-Control` policies, `React.lazy` route splitting + Vite `manualChunks` (`apps/web` main chunk reduced from `592.76 kB` to `285.37 kB`), live `/api/admin/monitoring`, and secret-free `/api/admin/backup/export`. See [docs/security-and-performance-report.md](./docs/security-and-performance-report.md).
 
+### Completed in Phase 10
+- **Premium Dark-Luxury UI & Shared Primitives (`packages/ui`, `apps/web/src/index.css`, `apps/admin/src/index.css`)**: Refined obsidian/charcoal/deep-purple/neon-magenta/warm-gold glassmorphism (`Button`, `Card`, `ErrorBanner`, `LoadingSpinner`), high-contrast `:focus-visible` focus rings, `@media (prefers-reduced-motion: reduce)` safeguards, and `overflow-x: clip` layout stability.
+- **Public Chat & Responsive Mobile Ergonomics (`AppShell.tsx`, `ChatWorkspace.tsx`, `VoicePlayerBar.tsx`, `PreferencesPage.tsx`, `AvatarStage.tsx`)**: Smooth slide-out mobile sidebar drawer with backdrop scrim + `Escape` dismissal, auto-scrolling `role="log"` conversation stream, refined Welcome hero + Suggested Question cards, `role="status"` typing indicator, sticky mobile-keyboard-safe composer (`15px` mobile font + `40px` touch controls + safe-area padding), and accessible `Skip to main content` landmark navigation.
+- **Admin & Embeddable Widget Mobile Polish (`AdminShell.tsx`, `LoginPage.tsx`, `widget-styles.ts`)**: Mobile slide-out admin drawer (`Escape` + `aria-expanded`), `44px` touch login fields, and responsive Shadow DOM widget breakpoints down to `320px` (`320x700` to `1920x1080` verified across all 9 target viewports with zero horizontal overflow).
+
 ### Pending (Upcoming Phases)
 - **3D Avatar Upgrade**: Three.js `.glb` + Real-Photo asset rendering upgrade (`apps/web`)
-- **Phase 10–12**: UI/UX polish, full QA, and production deployment
+- **Phase 11–12**: Full QA and production deployment

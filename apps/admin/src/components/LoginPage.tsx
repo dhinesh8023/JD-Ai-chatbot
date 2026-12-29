@@ -60,29 +60,36 @@ export function LoginPage({ onSuccess, sessionExpiredNotice }: LoginPageProps) {
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+            <label
+              htmlFor="admin-login-email"
+              className="block text-xs font-medium text-zinc-300 mb-1.5"
+            >
               Administrator Email
             </label>
             <div className="relative">
-              <Mail className="h-4 w-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Mail className="h-4 w-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
+                id="admin-login-email"
                 type="email"
                 required
                 autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@jd-ai.local"
-                className="w-full rounded-xl border border-white/10 bg-black/50 pl-10 pr-3 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-fuchsia-500 focus:outline-none"
+                className="w-full min-h-[44px] rounded-xl border border-white/10 bg-black/50 pl-10 pr-3 py-2.5 text-[15px] sm:text-sm text-white placeholder:text-zinc-500 focus:border-fuchsia-500 focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+            <label
+              htmlFor="admin-login-password"
+              className="block text-xs font-medium text-zinc-300 mb-1.5"
+            >
               Password
             </label>
             <div className="relative">
-              <Lock className="h-4 w-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Lock className="h-4 w-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
                 type="password"
                 required

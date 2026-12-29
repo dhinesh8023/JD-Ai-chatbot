@@ -104,10 +104,11 @@ export function AvatarStage({
       ) : null}
 
       {/* Visual Stage */}
-      <div className="relative mt-4 flex-1 min-h-[290px] sm:min-h-[340px] rounded-2xl border border-white/10 bg-gradient-to-b from-[#171726] via-[#0d0d15] to-[#07070B] overflow-hidden flex flex-col items-center justify-center p-6">
+      <div className="relative mt-4 flex-1 min-h-[240px] sm:min-h-[320px] rounded-2xl border border-white/[0.09] bg-gradient-to-b from-[#171726] via-[#0d0d15] to-[#07070B] overflow-hidden flex flex-col items-center justify-center p-4 sm:p-6">
         {/* Ambient lighting rings */}
         <div
-          className={`pointer-events-none absolute h-56 w-56 rounded-full blur-3xl transition-all duration-700 ${
+          aria-hidden="true"
+          className={`pointer-events-none absolute h-48 w-48 sm:h-56 sm:w-56 rounded-full blur-3xl transition-all duration-700 motion-reduce:transition-none ${
             animationState === 'thinking'
               ? 'bg-amber-500/25 scale-110'
               : animationState === 'speaking'
@@ -121,7 +122,7 @@ export function AvatarStage({
         {/* Avatar Core Placeholder */}
         <div className="relative z-10 flex flex-col items-center text-center">
           <div
-            className={`relative flex h-36 w-36 sm:h-40 sm:w-40 items-center justify-center rounded-full border transition-all duration-500 animate-float ${
+            className={`relative flex h-32 w-32 sm:h-40 sm:w-40 items-center justify-center rounded-full border transition-all duration-500 animate-float motion-reduce:animate-none ${
               animationState === 'speaking'
                 ? 'border-fuchsia-400/80 bg-fuchsia-500/15 shadow-[0_0_55px_rgba(236,72,153,0.45)]'
                 : animationState === 'listening'

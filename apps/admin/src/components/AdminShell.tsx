@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Activity,
   Award,
@@ -105,22 +105,38 @@ export function AdminShell({
 }: AdminShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
+
   const handleSelect = (id: AdminSectionId) => {
     onSelectSection(id);
     setMobileOpen(false);
   };
 
   return (
-    <div className="min-h-[100dvh] flex flex-col lg:flex-row overflow-x-hidden">
+    <div className="min-h-[100dvh] flex flex-col lg:flex-row overflow-x-clip">
+      <a
+        href="#admin-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-violet-700 focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-xl"
+      >
+        Skip to admin workspace
+      </a>
+
       {/* Mobile Header */}
       <header className="lg:hidden flex items-center justify-between gap-2 border-b border-white/10 bg-[#0b0b12]/90 backdrop-blur-xl px-3 sm:px-4 py-2.5 sticky top-0 z-30">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-amber-500">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 via-fuchsia-600 to-amber-500 shadow-md shadow-fuchsia-500/20">
             <Sparkles className="h-4 w-4 text-white" />
           </div>
           <div className="min-w-0 truncate">
             <span className="font-display text-sm font-bold text-white">JD-AI Admin</span>
-            <span className="ml-1.5 text-[10px] text-amber-300 font-medium">P7</span>
+            <span className="ml-1.5 text-[10px] text-amber-300 font-medium">Console</span>
           </div>
         </div>
         <div className="flex items-center gap-1.5">
@@ -130,15 +146,17 @@ export function AdminShell({
             size="sm"
             onClick={() => void onLogout()}
             aria-label="Sign out"
-            className="min-h-[36px] px-2"
+            className="min-h-[38px] px-2.5"
           >
             <LogOut className="h-4 w-4" />
           </Button>
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            aria-label="Toggle admin navigation"
-            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl border border-white/10 bg-white/5 p-2 text-zinc-200"
+            aria-label={mobileOpen ? 'Close admin navigation' : 'Toggle admin navigation'}
+            aria-expanded={mobileOpen}
+            aria-controls="jd-admin-sidebar"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] p-2 text-zinc-100 hover:bg-white/10 transition"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -147,9 +165,11 @@ export function AdminShell({
 
       {/* Sidebar */}
       <aside
-        className={`${
-          mobileOpen ? 'fixed inset-y-0 left-0 z-40 flex' : 'hidden'
-        } lg:flex lg:sticky lg:top-0 lg:h-[100dvh] w-72 max-w-[85vw] shrink-0 flex-col justify-between border-r border-white/10 bg-[#0b0b12]/95 backdrop-blur-2xl p-4 overflow-y-auto`}
+        id="jd-admin-sidebar"
+        aria-label="Admin dashboard sidebar"
+        className={`fixed inset-y-0 left-0 z-40 flex lg:sticky lg:top-0 lg:h-[100dvh] w-72 max-w-[85vw] shrink-0 flex-col justify-between border-r border-white/10 bg-[#0b0b12]/95 backdrop-blur-2xl p-4 overflow-y-auto transition-transform duration-300 ease-out motion-reduce:transition-none ${
+          mobileOpen ? 'translate-x-0 shadow-2xl shadow-black/80' : '-translate-x-full lg:translate-x-0'
+        }`}
       >
         <div className="space-y-5">
           <div className="flex items-center justify-between gap-2">
@@ -164,13 +184,23 @@ export function AdminShell({
                 <p className="text-[11px] text-zinc-400 truncate">Control Center</p>
               </div>
             </div>
-            <Badge tone="gold">Phase 7</Badge>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Badge tone="gold">v1.0</Badge>
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                aria-label="Close admin sidebar"
+                className="lg:hidden min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg border border-white/10 bg-white/5 text-zinc-300 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           <nav className="space-y-4" aria-label="Admin dashboard modules">
             {NAV_GROUPS.map((group) => (
               <div key={group.title} className="space-y-1">
-                <p className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                <p className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
                   {group.title}
                 </p>
                 {group.items.map((item) => {
@@ -180,16 +210,17 @@ export function AdminShell({
                     <button
                       key={item.id}
                       type="button"
+                      aria-current={active ? 'page' : undefined}
                       onClick={() => handleSelect(item.id)}
-                      className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
+                      className={`w-full min-h-[38px] flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
                         active
-                          ? 'bg-gradient-to-r from-violet-600/25 to-fuchsia-600/20 border border-fuchsia-400/35 text-white shadow-sm'
-                          : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100 border border-transparent'
+                          ? 'bg-gradient-to-r from-violet-600/25 via-fuchsia-600/20 to-amber-500/10 border border-fuchsia-400/40 text-white shadow-sm'
+                          : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white border border-transparent'
                       }`}
                     >
                       <Icon
                         className={`h-4 w-4 shrink-0 ${
-                          active ? 'text-fuchsia-300' : 'text-zinc-500'
+                          active ? 'text-fuchsia-300' : 'text-zinc-400'
                         }`}
                       />
                       <span className="truncate">{item.label}</span>
@@ -221,13 +252,17 @@ export function AdminShell({
 
       {mobileOpen ? (
         <div
-          className="fixed inset-0 z-30 bg-black/60 lg:hidden"
+          className="fixed inset-0 z-30 bg-black/70 backdrop-blur-sm lg:hidden"
           onClick={() => setMobileOpen(false)}
           aria-hidden="true"
         />
       ) : null}
 
-      <main className="flex-1 min-w-0 p-3 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto">
+      <main
+        id="admin-main-content"
+        tabIndex={-1}
+        className="flex-1 min-w-0 p-3 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto focus:outline-none"
+      >
         {children}
       </main>
     </div>

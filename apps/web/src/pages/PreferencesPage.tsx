@@ -50,29 +50,29 @@ export function PreferencesPage({
     <div className="space-y-6">
       <div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="purple">Phase 6</Badge>
+          <Badge tone="purple">Personalization</Badge>
           <Badge tone="magenta">Voice Controls</Badge>
           <Badge tone="emerald">Memory Isolation</Badge>
         </div>
-        <h2 className="mt-2 font-display text-2xl font-bold text-white">
+        <h2 className="mt-2 font-display text-xl sm:text-2xl font-bold text-white">
           Voice, Conversation Memory &amp; Preferences
         </h2>
-        <p className="mt-1 text-sm text-zinc-400">
+        <p className="mt-1 text-xs sm:text-sm text-zinc-400">
           Configure hands-free Speech-to-Text, Text-to-Speech voices, and visitor session privacy. Visitor memory remains strictly isolated from Dhinesh Jayavel&apos;s verified knowledge base.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <Card className="p-5 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+        <Card className="p-4 sm:p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <BrainCircuit className="h-5 w-5 text-fuchsia-400" />
+            <BrainCircuit className="h-5 w-5 text-fuchsia-400 shrink-0" />
             <h3 className="font-display text-base font-semibold text-white">
               Opt-in Session Memory
             </h3>
           </div>
 
-          <label className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-zinc-200 cursor-pointer">
-            <div>
+          <label className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 sm:px-4 py-3 text-sm text-zinc-200 cursor-pointer min-h-[52px]">
+            <div className="min-w-0">
               <p className="font-medium text-white">Enable Long-Term Session Memory</p>
               <p className="text-xs text-zinc-400">
                 Remembers your preferred mode, language, and explored topics across chats.
@@ -80,27 +80,32 @@ export function PreferencesPage({
             </div>
             <input
               type="checkbox"
+              aria-label="Enable Long-Term Session Memory"
               checked={allowLongTerm}
               onChange={(e) =>
                 void onUpdateMemory({ allowLongTermMemory: e.target.checked })
               }
-              className="h-4 w-4 accent-fuchsia-500"
+              className="h-5 w-5 shrink-0 accent-fuchsia-500"
             />
           </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">
+              <label
+                htmlFor="pref-default-mode"
+                className="block text-xs text-zinc-300 mb-1.5"
+              >
                 Default Personality Mode
               </label>
               <select
+                id="pref-default-mode"
                 value={memory?.preferredMode ?? 'auto'}
                 onChange={(e) =>
                   void onUpdateMemory({
                     preferredMode: e.target.value as PersonalityMode,
                   })
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#111119] px-3 py-2 text-sm text-white"
+                className="w-full min-h-[42px] rounded-xl border border-white/10 bg-[#111119] px-3 py-2 text-sm text-white"
               >
                 <option value="auto">Automatic</option>
                 <option value="personal">Personal (Casual)</option>
@@ -109,17 +114,21 @@ export function PreferencesPage({
             </div>
 
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">
+              <label
+                htmlFor="pref-default-lang"
+                className="block text-xs text-zinc-300 mb-1.5"
+              >
                 Preferred Language
               </label>
               <select
+                id="pref-default-lang"
                 value={memory?.preferredLanguage ?? 'auto'}
                 onChange={(e) =>
                   void onUpdateMemory({
                     preferredLanguage: e.target.value as SupportedLanguage,
                   })
                 }
-                className="w-full rounded-xl border border-white/10 bg-[#111119] px-3 py-2 text-sm text-white"
+                className="w-full min-h-[42px] rounded-xl border border-white/10 bg-[#111119] px-3 py-2 text-sm text-white"
               >
                 {supportedLanguages.map((lang) => (
                   <option key={lang.id} value={lang.id}>
@@ -133,10 +142,10 @@ export function PreferencesPage({
           </div>
         </Card>
 
-        <Card className="p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-emerald-400" />
+        <Card className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <ShieldCheck className="h-5 w-5 text-emerald-400 shrink-0" />
               <h3 className="font-display text-base font-semibold text-white">
                 Remembered Topics &amp; Privacy Control
               </h3>

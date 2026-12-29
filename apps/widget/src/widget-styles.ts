@@ -379,20 +379,56 @@ export function buildWidgetStyles(params: {
   cursor: not-allowed;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .jd-launcher,
+  .jd-window,
+  .jd-dot,
+  .jd-send-btn,
+  .jd-chip {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
 @media (max-width: 520px) {
   .jd-launcher {
-    bottom: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
     ${params.position === 'bottom-left' ? 'left: 12px;' : 'right: 12px;'}
     height: 48px;
     padding: 0 14px;
     font-size: 12px;
   }
   .jd-window {
-    left: 10px;
-    right: 10px;
+    left: 8px;
+    right: 8px;
     width: auto;
-    bottom: 70px;
-    height: min(74dvh, 540px);
+    bottom: max(68px, calc(env(safe-area-inset-bottom) + 60px));
+    height: min(76dvh, calc(100dvh - 82px));
+    border-radius: 18px;
+  }
+  .jd-input {
+    font-size: 15px;
+    min-height: 40px;
+  }
+  .jd-send-btn {
+    min-height: 40px;
+    padding: 8px 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .jd-window {
+    left: 6px;
+    right: 6px;
+    bottom: 62px;
+    height: min(80dvh, calc(100dvh - 72px));
+  }
+  .jd-header {
+    padding: 10px 10px;
+  }
+  .jd-composer {
+    padding: 8px;
+    gap: 5px;
   }
 }
 `;

@@ -84,10 +84,12 @@ Each phase follows a strict gate: **IMPLEMENT → TEST → RUN → PREVIEW → V
   - `packages/ai-core/src/security/ai-guard.ts` + `rag.service.ts` + `document-pipeline.service.ts` upload inspection (`UNSAFE_FILENAME`, `SUSPICIOUS_BINARY_CONTENT`, `INVALID_JSON_DOCUMENT`).
   - `EmbeddingService` LRU+TTL cache, pagination (`apps/server/src/utils/pagination.ts`), `Cache-Control` policies, `React.lazy` route splitting + Vite `manualChunks` (`apps/web` main chunk reduced from `592.76 kB` to `285.37 kB`), live `/api/admin/monitoring`, secret-free `/api/admin/backup/export`, `scripts/test-security-perf-phase9.mjs`, and `docs/security-and-performance-report.md`.
 
-## Phase 10: Premium UI/UX Polish
+## Phase 10: Premium UI/UX Polish *(Completed)*
 - **Goals**: Refine visual design, motion, accessibility, and mobile ergonomics across `web`, `admin`, and `widget`.
-- **Deliverables**:
-  - Keyboard navigation, ARIA audit, reduced-motion support, polished micro-interactions, zero mobile overflow.
+- **Delivered**:
+  - Upgraded shared `@jd-ai/ui` primitives (`Button`, `Card`, `ErrorBanner`, `LoadingSpinner`) and dark-luxury obsidian/purple/magenta/gold glassmorphism with high-contrast `:focus-visible` rings and `@media (prefers-reduced-motion: reduce)`.
+  - Added slide-out mobile drawers (`AppShell.tsx`, `AdminShell.tsx`) with scrim + `Escape` dismissal, `Skip to main content` links, sticky keyboard-safe chat composer, refined Welcome hero/suggested questions/message bubbles/typing indicator, and mobile Shadow DOM widget adaptation (`widget-styles.ts`).
+  - Verified zero horizontal overflow and zero console errors across all 9 target viewports (`1920x1080`, `1440x900`, `1366x768`, `1024x768`, `768x1024`, `430x932`, `390x844`, `375x812`, `320x700`).
 
 ## Phase 11: Testing & Quality Assurance
 - **Goals**: Automated and manual test coverage across backend, RAG accuracy, security, and E2E UI.
