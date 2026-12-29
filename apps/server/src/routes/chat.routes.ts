@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import type { ChatStatusResponse, ChatStreamEvent } from '@jd-ai/shared';
+import { env } from '../config/env.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { validateBody } from '../middleware/validate.js';
 import { getAIStatus, getTokenTelemetry } from '../services/ai.service.js';
@@ -16,19 +17,29 @@ import {
 
 export const chatRouter = Router();
 
+const allowedLanguageIds = new Set(env.supportedLanguages.map((l) => l.id));
+const languageSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(32)
+  .refine((val) => allowedLanguageIds.has(val), {
+    message: 'Unsupported language code.',
+  });
+
 const chatRequestSchema = z.object({
   message: z.string().trim().min(1, 'Message cannot be empty.').max(4000),
   conversationId: z.string().uuid().optional(),
   sessionId: z.string().trim().min(1).max(128).optional(),
   mode: z.enum(['auto', 'personal', 'professional']).default('auto'),
-  language: z.enum(['auto', 'en', 'ta', 'thanglish', 'hi']).default('auto'),
+  language: languageSchema.default('auto'),
 });
 
 const createConversationSchema = z.object({
   title: z.string().trim().min(1).max(160).optional().default('New Conversation'),
   sessionId: z.string().trim().min(1).max(128).optional(),
   mode: z.enum(['auto', 'personal', 'professional']).optional().default('auto'),
-  language: z.enum(['auto', 'en', 'ta', 'thanglish', 'hi']).optional().default('auto'),
+  language: languageSchema.optional().default('auto'),
   memoryEnabled: z.boolean().optional().default(true),
 });
 
@@ -36,7 +47,7 @@ const updateConversationSchema = z.object({
   title: z.string().trim().min(1).max(160).optional(),
   memoryEnabled: z.boolean().optional(),
   personalityMode: z.enum(['auto', 'personal', 'professional']).optional(),
-  language: z.enum(['auto', 'en', 'ta', 'thanglish', 'hi']).optional(),
+  language: languageSchema.optional(),
   sessionId: z.string().trim().min(1).max(128).optional(),
 });
 
@@ -50,15 +61,19 @@ const regenerateSchema = z.object({
   assistantMessageId: z.string().uuid().optional(),
   sessionId: z.string().trim().min(1).max(128).optional(),
   mode: z.enum(['auto', 'personal', 'professional']).optional(),
-  language: z.enum(['auto', 'en', 'ta', 'thanglish', 'hi']).optional(),
+  language: languageSchema.optional(),
 });
 
 const memoryUpdateSchema = z.object({
   preferredMode: z.enum(['auto', 'personal', 'professional']).optional(),
-  preferredLanguage: z.enum(['auto', 'en', 'ta', 'thanglish', 'hi']).optional(),
+  preferredLanguage: languageSchema.optional(),
   allowLongTermMemory: z.boolean().optional(),
   rememberedTopics: z.array(z.string().trim().max(120)).max(20).optional(),
   notes: z.array(z.string().trim().max(240)).max(20).optional(),
+});
+
+chatRouter.get('/languages', (_req, res) => {
+  res.status(200).json({ languages: env.supportedLanguages });
 });
 
 chatRouter.get('/status', (_req, res) => {
@@ -68,13 +83,14 @@ chatRouter.get('/status', (_req, res) => {
 
   const payload: ChatStatusResponse = {
     ready: aiStatus.configured,
-    phase: 'Phase 4 — Conversation Intelligence & Memory',
+    phase: 'Phase 5 — Multilingual AI Intelligence',
     activeProvider: aiStatus.activeProvider,
     activeModel: aiStatus.activeModel,
     ragEnabled: true,
     streamingSupported: true,
     storageBackend: store.backendName,
     embeddingProvider: embeddingInfo.provider,
+    supportedLanguages: env.supportedLanguages,
     tokenTelemetry: getTokenTelemetry(),
     message: aiStatus.details,
   };

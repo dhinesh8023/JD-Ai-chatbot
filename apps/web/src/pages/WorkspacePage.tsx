@@ -6,6 +6,7 @@ import type {
   AvatarState,
   ChatMessage,
   ChatStatusResponse,
+  LanguageOption,
   MessageFeedback,
   PersonalityMode,
   RagDiagnostics,
@@ -32,6 +33,7 @@ export interface WorkspacePageProps {
   lastRagPreview: RagDiagnostics | null;
   lastPreLlmFollowUps: string[];
   chatStatus: ChatStatusResponse | null;
+  supportedLanguages: LanguageOption[];
   statusLoading: boolean;
   onModeChange: (mode: PersonalityMode) => void;
   onLanguageChange: (language: SupportedLanguage) => void;
@@ -64,6 +66,7 @@ export function WorkspacePage({
   lastRagPreview,
   lastPreLlmFollowUps,
   chatStatus,
+  supportedLanguages,
   statusLoading,
   onModeChange,
   onLanguageChange,
@@ -118,6 +121,7 @@ export function WorkspacePage({
             lastRagPreview={lastRagPreview}
             lastPreLlmFollowUps={lastPreLlmFollowUps}
             chatStatus={chatStatus}
+            supportedLanguages={supportedLanguages}
             statusLoading={statusLoading}
             onModeChange={onModeChange}
             onLanguageChange={onLanguageChange}

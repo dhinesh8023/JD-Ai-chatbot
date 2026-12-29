@@ -1,9 +1,15 @@
 import crypto from 'node:crypto';
-import { buildJDAISystemPrompt, type AIMessage } from '@jd-ai/ai-core';
+import {
+  buildJDAISystemPrompt,
+  detectMultilingualLanguage,
+  expandMultilingualQuery,
+  type AIMessage,
+} from '@jd-ai/ai-core';
 import type {
   ChatMessage,
   ChatResponse,
   ChatStreamEvent,
+  ConcreteLanguage,
   KnowledgeCategory,
   PersonalityMode,
   QuestionIntent,
@@ -19,36 +25,6 @@ import { getConversationStore } from './conversation-store.js';
 import { createEmbeddingService } from './document-pipeline.service.js';
 import { getKnowledgeStore } from './knowledge-store.js';
 
-const THANGLISH_MARKERS = [
-  'enna',
-  'epdi',
-  'eppadi',
-  'pannirukaaru',
-  'pannirukaru',
-  'pannaru',
-  'pannanga',
-  'sollu',
-  'sollunga',
-  'iruku',
-  'irukku',
-  'iruka',
-  'panna',
-  'pathu',
-  'pathi',
-  'machi',
-  'nanba',
-  'yaaru',
-  'yaru',
-  'ethana',
-  'evlo',
-  'kedaikum',
-  'mudiyuma',
-  'theriyuma',
-  'venum',
-];
-
-const HINDI_ROMAN_MARKERS = ['kya', 'kaise', 'kaun', 'bhai', 'hai', 'hain', 'mera', 'unki'];
-
 const KNOWN_TOPIC_PATTERNS: Array<{ pattern: RegExp; topic: string }> = [
   { pattern: /campus\s+lost\s+and\s+found(\s+2\.0)?/i, topic: 'Campus Lost and Found' },
   { pattern: /jd-ai|personal\s+ai\s+twin/i, topic: 'JD-AI Personal AI Twin' },
@@ -60,22 +36,15 @@ const KNOWN_TOPIC_PATTERNS: Array<{ pattern: RegExp; topic: string }> = [
 
 export function detectQuestionLanguage(
   text: string,
-  requested: SupportedLanguage = 'auto'
-): Exclude<SupportedLanguage, 'auto'> {
-  if (requested !== 'auto') return requested;
-
-  if (/[\u0B80-\u0BFF]/.test(text)) return 'ta';
-  if (/[\u0900-\u097F]/.test(text)) return 'hi';
-
-  const words = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-  if (words.some((w) => THANGLISH_MARKERS.includes(w))) {
-    return 'thanglish';
-  }
-  if (words.filter((w) => HINDI_ROMAN_MARKERS.includes(w)).length >= 2) {
-    return 'hi';
-  }
-
-  return 'en';
+  requested: SupportedLanguage = 'auto',
+  previousLanguage: ConcreteLanguage | null = null
+): ConcreteLanguage {
+  return detectMultilingualLanguage({
+    text,
+    requestedLanguage: requested,
+    previousLanguage,
+    extraLanguages: env.extraLanguages,
+  }).detectedLanguage;
 }
 
 export function classifyQuestionIntent(
@@ -378,9 +347,34 @@ export function generateFollowUpSuggestions(params: {
   intent: QuestionIntent;
   activeTopic: string | null;
   effectiveMode: Exclude<PersonalityMode, 'auto'>;
+  detectedLanguage?: ConcreteLanguage;
   sources: SourceAttribution[];
   groundingStatus: RagDiagnostics['groundingStatus'];
 }): string[] {
+  if (params.detectedLanguage === 'thanglish') {
+    return [
+      'Dhinesh oda technical skills enna?',
+      'Campus Lost and Found project-la enna stack use pannirukaaru?',
+      'Dhinesh oda career goals pathi sollu.',
+    ];
+  }
+
+  if (params.detectedLanguage === 'ta') {
+    return [
+      'தினேஷ் பயன்படுத்தும் முக்கிய தொழில்நுட்பங்கள் என்ன?',
+      'அவரது முக்கிய திட்டங்கள் பற்றி சொல்லுங்கள்.',
+      'தினேஷின் தொழில் இலக்குகள் என்ன?',
+    ];
+  }
+
+  if (params.detectedLanguage === 'hi') {
+    return [
+      'Dhinesh ki technical skills kya hain?',
+      'Unke projects ke baare mein aur bataiye.',
+      'Unke career goals kya hain?',
+    ];
+  }
+
   if (params.groundingStatus === 'unavailable') {
     return [
       'What technologies does Dhinesh specialize in?',
@@ -468,6 +462,7 @@ export async function prepareRagContext(params: {
   language: SupportedLanguage;
   history: ChatMessage[];
   priorTopic?: string | null;
+  priorLanguage?: ConcreteLanguage | null;
   conversationSummary?: string | null;
   visitorMemory?: VisitorMemoryProfile | null;
 }) {
@@ -485,14 +480,25 @@ export async function prepareRagContext(params: {
       ? params.visitorMemory.preferredMode
       : params.mode;
 
-  // Step 2: Language Detection
-  const detectedLanguage = detectQuestionLanguage(
-    params.message,
-    effectiveRequestedLang
-  );
+  const fallbackPrevLang =
+    params.priorLanguage ??
+    [...params.history].reverse().find((m) => m.detectedLanguage)?.detectedLanguage ??
+    null;
 
-  // Step 3: Intent & Explicit Topic Classification
-  const classification = classifyQuestionIntent(params.message, params.history);
+  // Step 2: Multilingual Language Detection & Follow-up Preservation
+  const langDetection = detectMultilingualLanguage({
+    text: params.message,
+    requestedLanguage: effectiveRequestedLang,
+    previousLanguage: fallbackPrevLang,
+    extraLanguages: env.extraLanguages,
+  });
+  const detectedLanguage = langDetection.detectedLanguage;
+
+  // Step 2b: Cross-lingual concept expansion so Tamil/Thanglish/Hindi map to English KB
+  const expandedMessage = expandMultilingualQuery(params.message);
+
+  // Step 3: Intent & Explicit Topic Classification (runs on expanded cross-lingual text)
+  const classification = classifyQuestionIntent(expandedMessage, params.history);
   const effectiveMode =
     effectiveRequestedMode === 'auto'
       ? classification.effectiveMode
@@ -500,7 +506,7 @@ export async function prepareRagContext(params: {
 
   // Step 4: Context Resolution (pronouns, follow-ups, topic shifts)
   const contextResolved = resolveConversationalContext({
-    question: params.message,
+    question: expandedMessage,
     intent: classification.intent,
     explicitTopic: classification.explicitTopic,
     priorTopic: params.priorTopic ?? null,
@@ -529,6 +535,8 @@ export async function prepareRagContext(params: {
   if (classification.intent === 'general_greeting') {
     const diagnostics: RagDiagnostics = {
       detectedLanguage,
+      languageSource: langDetection.languageSource,
+      isMixedLanguage: langDetection.isMixedLanguage,
       intent: classification.intent,
       activeTopic: contextResolved.activeTopic,
       topicShifted: contextResolved.topicShifted,
@@ -545,6 +553,8 @@ export async function prepareRagContext(params: {
       mode: effectiveMode,
       language: effectiveRequestedLang,
       detectedLanguage,
+      isMixedLanguage: langDetection.isMixedLanguage,
+      extraLanguages: env.extraLanguages,
       intent: classification.intent,
       activeTopic: contextResolved.activeTopic,
       conversationSummary: params.conversationSummary,
@@ -564,6 +574,7 @@ export async function prepareRagContext(params: {
         intent: classification.intent,
         activeTopic: contextResolved.activeTopic,
         effectiveMode,
+        detectedLanguage,
         sources: [],
         groundingStatus: 'greeting',
       }),
@@ -624,10 +635,15 @@ export async function prepareRagContext(params: {
       continue;
     }
 
+    // Never pad context with unrelated documents, while allowing explicit primary-intent category matches
+    const isPrimaryCategoryMatch =
+      classification.targetCategories[0] === c.category;
     const passesThreshold =
-      kwScore >= 0.2 || row.similarity >= Math.max(0.32, env.RAG_SIMILARITY_THRESHOLD);
+      kwScore >= 0.2 ||
+      row.similarity >= Math.max(0.32, env.RAG_SIMILARITY_THRESHOLD) ||
+      isPrimaryCategoryMatch;
 
-    if (!passesThreshold || relevance < env.RAG_SIMILARITY_THRESHOLD) {
+    if (!passesThreshold || (!isPrimaryCategoryMatch && relevance < env.RAG_SIMILARITY_THRESHOLD)) {
       continue;
     }
 
@@ -669,6 +685,8 @@ export async function prepareRagContext(params: {
 
   const diagnostics: RagDiagnostics = {
     detectedLanguage,
+    languageSource: langDetection.languageSource,
+    isMixedLanguage: langDetection.isMixedLanguage,
     intent: classification.intent,
     activeTopic: resolvedActiveTopic,
     topicShifted: contextResolved.topicShifted,
@@ -686,6 +704,8 @@ export async function prepareRagContext(params: {
     mode: effectiveMode,
     language: effectiveRequestedLang,
     detectedLanguage,
+    isMixedLanguage: langDetection.isMixedLanguage,
+    extraLanguages: env.extraLanguages,
     intent: classification.intent,
     activeTopic: resolvedActiveTopic,
     conversationSummary: params.conversationSummary,
@@ -713,6 +733,7 @@ export async function prepareRagContext(params: {
       intent: classification.intent,
       activeTopic: resolvedActiveTopic,
       effectiveMode,
+      detectedLanguage,
       sources,
       groundingStatus,
     }),
@@ -804,6 +825,7 @@ async function finalizeConversationTurn(params: {
       {
         summary: nextSummary,
         activeTopic: params.rag.activeTopic,
+        lastDetectedLanguage: params.rag.detectedLanguage,
         personalityMode: params.mode,
         language: params.language,
       },
@@ -868,6 +890,7 @@ export async function executeRagChat(params: {
     language: params.language,
     history,
     priorTopic: memoryEnabled ? existingDetail?.conversation.activeTopic : null,
+    priorLanguage: existingDetail?.conversation.lastDetectedLanguage ?? null,
     conversationSummary: memoryEnabled
       ? existingDetail?.conversation.summary
       : null,
@@ -942,6 +965,7 @@ export async function executeRagChatStream(
     language: params.language,
     history,
     priorTopic: memoryEnabled ? existingDetail?.conversation.activeTopic : null,
+    priorLanguage: existingDetail?.conversation.lastDetectedLanguage ?? null,
     conversationSummary: memoryEnabled
       ? existingDetail?.conversation.summary
       : null,
@@ -1057,6 +1081,7 @@ export async function regenerateRagReply(params: {
     language,
     history: priorHistory,
     priorTopic: detail.conversation.activeTopic,
+    priorLanguage: detail.conversation.lastDetectedLanguage ?? null,
     conversationSummary: detail.conversation.summary,
     visitorMemory,
   });

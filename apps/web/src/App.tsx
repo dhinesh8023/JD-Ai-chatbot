@@ -35,6 +35,7 @@ export function App() {
     lastRagPreview,
     lastPreLlmFollowUps,
     chatStatus,
+    supportedLanguages,
     statusLoading,
     visitorMemory,
     setMode,
@@ -90,6 +91,7 @@ export function App() {
           lastRagPreview={lastRagPreview}
           lastPreLlmFollowUps={lastPreLlmFollowUps}
           chatStatus={chatStatus}
+          supportedLanguages={supportedLanguages}
           statusLoading={statusLoading}
           onModeChange={setMode}
           onLanguageChange={setLanguage}
@@ -113,6 +115,7 @@ export function App() {
         <PreferencesPage
           sessionId={sessionId}
           memory={visitorMemory}
+          supportedLanguages={supportedLanguages}
           onUpdateMemory={updateVisitorMemoryPreferences}
           onClearMemory={clearVisitorMemory}
         />

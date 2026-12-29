@@ -1,6 +1,8 @@
 import dotenv from 'dotenv';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseExtraLanguagesEnv } from '@jd-ai/ai-core';
+import { BUILTIN_LANGUAGES, type LanguageOption } from '@jd-ai/shared';
 import { z } from 'zod';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -34,6 +36,7 @@ const envSchema = z.object({
   EMBEDDING_MODEL: z.string().optional().default(''),
   RAG_SIMILARITY_THRESHOLD: z.coerce.number().min(-1).max(1).default(0.22),
   RAG_TOP_K: z.coerce.number().int().min(1).max(20).default(6),
+  EXTRA_LANGUAGES: z.string().optional().default('te:Telugu,ml:Malayalam,kn:Kannada'),
   GEMINI_API_KEY: z.string().optional().default(''),
   GEMINI_BASE_URL: z.string().optional().default(''),
   OPENAI_API_KEY: z.string().optional().default(''),
@@ -48,9 +51,12 @@ if (!parsed.success) {
 }
 
 const raw = parsed.data;
+const extraLanguages = parseExtraLanguagesEnv(raw.EXTRA_LANGUAGES);
 
 export const env = {
   ...raw,
+  extraLanguages,
+  supportedLanguages: [...BUILTIN_LANGUAGES, ...extraLanguages] as LanguageOption[],
   corsOrigins: raw.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),

@@ -102,7 +102,7 @@ export function AppShell({
             <span className="font-display text-sm font-bold tracking-wide text-white">
               {JD_AI_BRAND.name}
             </span>
-            <span className="ml-1.5 text-[10px] text-amber-300 font-medium">P4</span>
+            <span className="ml-1.5 text-[10px] text-amber-300 font-medium">P5</span>
           </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -314,7 +314,7 @@ export function AppShell({
           </div>
           <div className="flex items-center justify-between">
             <span className="text-zinc-400">Current Stage</span>
-            <span className="font-medium text-amber-300">Phase 4</span>
+            <span className="font-medium text-amber-300">Phase 5</span>
           </div>
         </div>
       </aside>

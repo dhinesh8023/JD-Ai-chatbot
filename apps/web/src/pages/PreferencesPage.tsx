@@ -1,14 +1,17 @@
 import { BrainCircuit, ShieldCheck, Trash2 } from 'lucide-react';
-import type {
-  PersonalityMode,
-  SupportedLanguage,
-  VisitorMemoryProfile,
+import {
+  BUILTIN_LANGUAGES,
+  type LanguageOption,
+  type PersonalityMode,
+  type SupportedLanguage,
+  type VisitorMemoryProfile,
 } from '@jd-ai/shared';
 import { Badge, Button, Card } from '@jd-ai/ui';
 
 export interface PreferencesPageProps {
   sessionId: string;
   memory: VisitorMemoryProfile | null;
+  supportedLanguages?: LanguageOption[];
   onUpdateMemory: (
     patch: Partial<
       Pick<
@@ -23,6 +26,7 @@ export interface PreferencesPageProps {
 export function PreferencesPage({
   sessionId,
   memory,
+  supportedLanguages = BUILTIN_LANGUAGES,
   onUpdateMemory,
   onClearMemory,
 }: PreferencesPageProps) {
@@ -102,11 +106,13 @@ export function PreferencesPage({
                 }
                 className="w-full rounded-xl border border-white/10 bg-[#111119] px-3 py-2 text-sm text-white"
               >
-                <option value="auto">Auto Detect</option>
-                <option value="en">English</option>
-                <option value="ta">Tamil</option>
-                <option value="thanglish">Thanglish</option>
-                <option value="hi">Hindi</option>
+                {supportedLanguages.map((lang) => (
+                  <option key={lang.id} value={lang.id}>
+                    {lang.nativeLabel && lang.nativeLabel !== lang.label
+                      ? `${lang.label} (${lang.nativeLabel})`
+                      : lang.label}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

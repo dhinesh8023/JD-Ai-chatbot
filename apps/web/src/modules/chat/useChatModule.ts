@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type {
-  AvatarAnimationState,
-  ChatMessage,
-  ChatResponse,
-  ChatStatusResponse,
-  ChatStreamEvent,
-  Conversation,
-  ConversationDetail,
-  MessageFeedback,
-  PersonalityMode,
-  RagDiagnostics,
-  SupportedLanguage,
-  VisitorMemoryProfile,
+import {
+  BUILTIN_LANGUAGES,
+  type AvatarAnimationState,
+  type ChatMessage,
+  type ChatResponse,
+  type ChatStatusResponse,
+  type ChatStreamEvent,
+  type Conversation,
+  type ConversationDetail,
+  type LanguageOption,
+  type MessageFeedback,
+  type PersonalityMode,
+  type RagDiagnostics,
+  type SupportedLanguage,
+  type VisitorMemoryProfile,
 } from '@jd-ai/shared';
 import { buildApiUrl } from '../../config/env';
 import { ApiClientError, apiFetch } from '../../services/apiClient';
@@ -79,6 +81,8 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
   const [lastRagPreview, setLastRagPreview] = useState<RagDiagnostics | null>(null);
   const [lastPreLlmFollowUps, setLastPreLlmFollowUps] = useState<string[]>([]);
   const [chatStatus, setChatStatus] = useState<ChatStatusResponse | null>(null);
+  const [supportedLanguages, setSupportedLanguages] =
+    useState<LanguageOption[]>(BUILTIN_LANGUAGES);
   const [statusLoading, setStatusLoading] = useState(true);
   const [visitorMemory, setVisitorMemory] = useState<VisitorMemoryProfile | null>(null);
 
@@ -94,6 +98,9 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
     try {
       const status = await apiFetch<ChatStatusResponse>('/api/chat/status');
       setChatStatus(status);
+      if (status.supportedLanguages && status.supportedLanguages.length > 0) {
+        setSupportedLanguages(status.supportedLanguages);
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to reach JD-AI chat service.'
@@ -730,6 +737,7 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
     lastRagPreview,
     lastPreLlmFollowUps,
     chatStatus,
+    supportedLanguages,
     statusLoading,
     visitorMemory,
     setMode,

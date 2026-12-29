@@ -38,7 +38,15 @@ Each phase follows a strict gate: **IMPLEMENT → TEST → RUN → PREVIEW → V
   - SSE streaming (`POST /api/chat/stream`), typing indicator, Stop generation, Copy, Regenerate, Retry, and dynamic suggested follow-ups.
   - `scripts/test-memory-phase4.mjs` evaluation suite.
 
-## Phase 5: 3D Avatar & Real-Photo Integration
+## Phase 5: Multilingual Intelligence & Personality Modes *(Completed)*
+- **Goals**: Support natural English, Tamil, Thanglish, Hindi, and configurable extra languages with factual preservation across translations.
+- **Delivered**:
+  - `packages/ai-core/src/multilingual/language-engine.ts` (`detectMultilingualLanguage`, `expandMultilingualQuery`, `buildLanguageStyleDirective`, `parseExtraLanguagesEnv`).
+  - Cross-lingual RAG query expansion, follow-up language preservation (`lastDetectedLanguage`), mixed-language tracking, and technical-term preservation rules.
+  - `GET /api/chat/languages` + dynamic selectors in `ChatWorkspace` and `PreferencesPage`.
+  - `scripts/test-multilingual-phase5.mjs` evaluating English, Tamil, Thanglish, Hindi, Telugu, follow-ups, and manual overrides.
+
+## Phase 5B / 6+: 3D Avatar & Real-Photo Integration
 - **Goals**: Replace Phase 1 `AvatarStage` placeholder with a real interactive 3D avatar and uploaded photo switcher.
 - **Deliverables**:
   - Three.js + `@react-three/fiber` + `@react-three/drei` lazy-loaded `.glb` human avatar with studio lighting, idle animation, subtle cursor tracking, and mouth/head animation hooks.

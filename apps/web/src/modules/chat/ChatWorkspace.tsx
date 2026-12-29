@@ -20,10 +20,11 @@ import {
   User,
 } from 'lucide-react';
 import {
+  BUILTIN_LANGUAGES,
   PERSONALITY_MODES,
-  SUPPORTED_LANGUAGES,
   type ChatMessage,
   type ChatStatusResponse,
+  type LanguageOption,
   type MessageFeedback,
   type PersonalityMode,
   type RagDiagnostics,
@@ -50,6 +51,7 @@ export interface ChatWorkspaceProps {
   lastRagPreview: RagDiagnostics | null;
   lastPreLlmFollowUps: string[];
   chatStatus: ChatStatusResponse | null;
+  supportedLanguages?: LanguageOption[];
   statusLoading: boolean;
   onModeChange: (mode: PersonalityMode) => void;
   onLanguageChange: (language: SupportedLanguage) => void;
@@ -97,6 +99,7 @@ export function ChatWorkspace({
   lastRagPreview,
   lastPreLlmFollowUps,
   chatStatus,
+  supportedLanguages = BUILTIN_LANGUAGES,
   statusLoading,
   onModeChange,
   onLanguageChange,
@@ -250,13 +253,15 @@ export function ChatWorkspace({
                 onChange={(e) => onLanguageChange(e.target.value as SupportedLanguage)}
                 className="bg-transparent text-xs text-zinc-100 focus:outline-none cursor-pointer"
               >
-                {SUPPORTED_LANGUAGES.map((lang) => (
+                {supportedLanguages.map((lang) => (
                   <option
                     key={lang.id}
                     value={lang.id}
                     className="bg-[#111119] text-zinc-100"
                   >
-                    {lang.label}
+                    {lang.nativeLabel && lang.nativeLabel !== lang.label
+                      ? `${lang.label} (${lang.nativeLabel})`
+                      : lang.label}
                   </option>
                 ))}
               </select>
@@ -385,8 +390,13 @@ export function ChatWorkspace({
                   {/* Assistant Controls: Copy, Feedback, Regenerate */}
                   {!isUser ? (
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/10">
-                      <div className="flex items-center gap-1.5 text-[10px] text-zinc-500">
+                <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-zinc-500">
                         <span>{formatTime(msg.createdAt)}</span>
+                        {msg.detectedLanguage ? (
+                          <span className="uppercase font-mono text-fuchsia-300/80">
+                            • {msg.detectedLanguage}
+                          </span>
+                        ) : null}
                         {msg.effectiveMode ? (
                           <span className="capitalize">• {msg.effectiveMode}</span>
                         ) : null}
@@ -537,8 +547,18 @@ export function ChatWorkspace({
                 <span className="font-semibold text-violet-200">
                   Phase 4 Context &amp; RAG Diagnostic (Pre-LLM)
                 </span>
-                <div className="flex flex-wrap gap-1.5">
-                  <Badge tone="purple">lang: {lastRagPreview.detectedLanguage}</Badge>
+              <div className="flex flex-wrap gap-1.5">
+                  <Badge tone="purple">
+                    lang: {lastRagPreview.detectedLanguage}
+                    {lastRagPreview.languageSource === 'preserved_followup'
+                      ? ' (preserved)'
+                      : lastRagPreview.languageSource === 'manual'
+                        ? ' (manual)'
+                        : ''}
+                  </Badge>
+                  {lastRagPreview.isMixedLanguage ? (
+                    <Badge tone="magenta">mixed</Badge>
+                  ) : null}
                   <Badge tone="gold">intent: {lastRagPreview.intent}</Badge>
                   {lastRagPreview.activeTopic ? (
                     <Badge tone="magenta">topic: {lastRagPreview.activeTopic}</Badge>

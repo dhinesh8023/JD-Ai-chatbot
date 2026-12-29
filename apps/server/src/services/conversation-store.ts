@@ -44,6 +44,7 @@ export interface ConversationStore {
       title: string;
       summary: string | null;
       activeTopic: string | null;
+      lastDetectedLanguage: Conversation['lastDetectedLanguage'];
       personalityMode: PersonalityMode;
       language: SupportedLanguage;
       memoryEnabled: boolean;
@@ -229,6 +230,7 @@ class LocalConversationStore implements ConversationStore {
       title: string;
       summary: string | null;
       activeTopic: string | null;
+      lastDetectedLanguage: Conversation['lastDetectedLanguage'];
       personalityMode: PersonalityMode;
       language: SupportedLanguage;
       memoryEnabled: boolean;
@@ -552,6 +554,7 @@ class SupabaseConversationStore implements ConversationStore {
       title: string;
       summary: string | null;
       activeTopic: string | null;
+      lastDetectedLanguage: Conversation['lastDetectedLanguage'];
       personalityMode: PersonalityMode;
       language: SupportedLanguage;
       memoryEnabled: boolean;

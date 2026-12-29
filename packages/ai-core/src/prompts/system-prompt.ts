@@ -1,9 +1,12 @@
 import type {
+  ConcreteLanguage,
   KnowledgeCategory,
+  LanguageOption,
   PersonalityMode,
   QuestionIntent,
   SupportedLanguage,
 } from '@jd-ai/shared';
+import { buildLanguageStyleDirective } from '../multilingual/language-engine.js';
 
 export interface PromptContextChunk {
   sourceLabel: string;
@@ -17,7 +20,9 @@ export interface PromptContextChunk {
 export function buildJDAISystemPrompt(params: {
   mode: PersonalityMode;
   language: SupportedLanguage;
-  detectedLanguage?: Exclude<SupportedLanguage, 'auto'>;
+  detectedLanguage?: ConcreteLanguage;
+  isMixedLanguage?: boolean;
+  extraLanguages?: LanguageOption[];
   intent?: QuestionIntent;
   activeTopic?: string | null;
   conversationSummary?: string | null;
@@ -30,6 +35,8 @@ export function buildJDAISystemPrompt(params: {
     mode,
     language,
     detectedLanguage = 'en',
+    isMixedLanguage = false,
+    extraLanguages = [],
     intent = 'general_query',
     activeTopic,
     conversationSummary,
@@ -39,7 +46,8 @@ export function buildJDAISystemPrompt(params: {
     contextChunks = [],
   } = params;
 
-  const effectiveLang = language === 'auto' ? detectedLanguage : language;
+  const effectiveLang: ConcreteLanguage =
+    language === 'auto' ? detectedLanguage : language;
 
   const modeInstruction =
     mode === 'personal'
@@ -48,7 +56,11 @@ export function buildJDAISystemPrompt(params: {
         ? 'PERSONALITY MODE (Professional): Be structured, confident, recruiter-friendly, and precise, highlighting verified skills, projects, internships, and academic outcomes.'
         : 'PERSONALITY MODE (Automatic): Adapt naturally—friendly and conversational for personal topics, structured and concise for recruiter/technical/career questions.';
 
-  const languageInstruction = `LANGUAGE DIRECTIVE: Target response language is "${effectiveLang}". Reply naturally in "${effectiveLang}" while strictly preserving factual accuracy. Never alter facts during translation.`;
+  const languageInstruction = buildLanguageStyleDirective({
+    targetLanguage: effectiveLang,
+    isMixedLanguage,
+    extraLanguages,
+  });
 
   const groundingDirective =
     groundingStatus === 'greeting'

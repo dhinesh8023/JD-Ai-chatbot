@@ -5,3 +5,4 @@ export * from './providers/openai.adapter.js';
 export * from './prompts/system-prompt.js';
 export * from './knowledge/text-processor.js';
 export * from './embeddings/embedding-service.js';
+export * from './multilingual/language-engine.js';

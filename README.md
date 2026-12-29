@@ -108,11 +108,12 @@ npm run build
 # 2. Typecheck all workspaces
 npm run typecheck
 
-# 3. Start backend and run automated tests (Health, Knowledge, RAG, Memory & Streaming)
+# 3. Start backend and run automated tests (Health, Knowledge, RAG, Memory & Multilingual)
 npm run test:health
 npm run test:knowledge
 npm run test:rag
 npm run test:memory
+npm run test:multilingual
 ```
 
 ---
@@ -145,8 +146,13 @@ npm run test:memory
 - **Chat Experience & Streaming**: SSE streaming (`POST /api/chat/stream`), typing indicator, Stop generation, Copy response, Thumbs Up/Down feedback, Regenerate (`POST /api/chat/regenerate`), Retry failed requests, and dynamic suggested follow-up questions.
 - **Supabase Migration**: `0004_conversation_memory_and_feedback.sql`.
 
+### Completed in Phase 5
+- **Multilingual Intelligence (`packages/ai-core/src/multilingual/language-engine.ts`)**: Automatic detection for English, Tamil, Thanglish, Hindi, and configurable extra languages (`EXTRA_LANGUAGES`), mixed-language detection, and follow-up language preservation.
+- **Cross-Lingual RAG & Factual Consistency**: Concept expansion bridges Tamil/Thanglish/Hindi queries to identical verified English knowledge chunks while keeping technical terms, project details, qualifications, dates, and achievements strictly accurate.
+- **Dynamic Language Selector**: `GET /api/chat/languages` drives both `ChatWorkspace` and `PreferencesPage` selectors.
+
 ### Pending (Upcoming Phases)
-- **Phase 5**: Interactive 3D `.glb` & Real-Photo Avatar integration
+- **Phase 6**: Voice interaction (STT/TTS) & speech synchronization
 - **Phase 4**: Multilingual (English / Tamil / Thanglish / Hindi) & personality intelligence
 - **Phase 5–6**: Three.js 3D `.glb` + Real-Photo avatar rendering & Voice STT/TTS lip-sync
 - **Phase 7–8**: Separate Private Admin Dashboard (`apps/admin`) & Embeddable Widget (`apps/widget`)

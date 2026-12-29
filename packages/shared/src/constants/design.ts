@@ -1,3 +1,5 @@
+import type { LanguageOption } from '../types/chat.js';
+
 export const JD_AI_BRAND = {
   name: 'JD-AI',
   fullName: 'JD-AI — Personal AI Twin',
@@ -35,10 +37,38 @@ export const PERSONALITY_MODES = [
   },
 ] as const;
 
-export const SUPPORTED_LANGUAGES = [
-  { id: 'auto', label: 'Auto Detect' },
-  { id: 'en', label: 'English' },
-  { id: 'ta', label: 'Tamil' },
-  { id: 'thanglish', label: 'Thanglish' },
-  { id: 'hi', label: 'Hindi' },
-] as const;
+export const BUILTIN_LANGUAGES: LanguageOption[] = [
+  {
+    id: 'auto',
+    label: 'Auto Detect',
+    nativeLabel: 'Auto',
+    isBuiltIn: true,
+    description: 'Detects English, Tamil, Thanglish, Hindi, or configured languages',
+  },
+  {
+    id: 'en',
+    label: 'English',
+    nativeLabel: 'English',
+    isBuiltIn: true,
+  },
+  {
+    id: 'ta',
+    label: 'Tamil',
+    nativeLabel: 'தமிழ்',
+    isBuiltIn: true,
+  },
+  {
+    id: 'thanglish',
+    label: 'Thanglish',
+    nativeLabel: 'Tamil in English',
+    isBuiltIn: true,
+  },
+  {
+    id: 'hi',
+    label: 'Hindi',
+    nativeLabel: 'हिन्दी',
+    isBuiltIn: true,
+  },
+];
+
+export const SUPPORTED_LANGUAGES = BUILTIN_LANGUAGES;

@@ -4,7 +4,17 @@ export type ChatRole = 'user' | 'assistant' | 'system';
 
 export type PersonalityMode = 'auto' | 'personal' | 'professional';
 
-export type SupportedLanguage = 'auto' | 'en' | 'ta' | 'thanglish' | 'hi';
+export type CoreLanguageCode = 'auto' | 'en' | 'ta' | 'thanglish' | 'hi';
+export type SupportedLanguage = CoreLanguageCode | (string & {});
+export type ConcreteLanguage = Exclude<SupportedLanguage, 'auto'>;
+
+export interface LanguageOption {
+  id: SupportedLanguage;
+  label: string;
+  nativeLabel?: string;
+  isBuiltIn: boolean;
+  description?: string;
+}
 
 export type MessageFeedback = 'up' | 'down';
 
@@ -36,7 +46,9 @@ export interface SourceAttribution {
 }
 
 export interface RagDiagnostics {
-  detectedLanguage: Exclude<SupportedLanguage, 'auto'>;
+  detectedLanguage: ConcreteLanguage;
+  languageSource?: 'manual' | 'detected' | 'preserved_followup';
+  isMixedLanguage?: boolean;
   intent: QuestionIntent;
   activeTopic?: string | null;
   topicShifted?: boolean;
@@ -66,7 +78,7 @@ export interface ChatMessage {
   conversationId: string;
   role: ChatRole;
   content: string;
-  detectedLanguage?: Exclude<SupportedLanguage, 'auto'>;
+  detectedLanguage?: ConcreteLanguage;
   effectiveMode?: Exclude<PersonalityMode, 'auto'>;
   intent?: QuestionIntent;
   sources?: SourceAttribution[];
@@ -85,6 +97,7 @@ export interface Conversation {
   title: string;
   personalityMode: PersonalityMode;
   language: SupportedLanguage;
+  lastDetectedLanguage?: ConcreteLanguage | null;
   summary?: string | null;
   activeTopic?: string | null;
   visitorSessionId?: string | null;
@@ -121,7 +134,7 @@ export interface ChatResponse {
   conversationId: string;
   conversation: Conversation;
   message: ChatMessage;
-  detectedLanguage: Exclude<SupportedLanguage, 'auto'>;
+  detectedLanguage: ConcreteLanguage;
   effectiveMode: Exclude<PersonalityMode, 'auto'>;
   intent: QuestionIntent;
   sources: SourceAttribution[];
@@ -134,7 +147,7 @@ export type ChatStreamEvent =
   | {
       type: 'meta';
       conversationId: string;
-      detectedLanguage: Exclude<SupportedLanguage, 'auto'>;
+      detectedLanguage: ConcreteLanguage;
       effectiveMode: Exclude<PersonalityMode, 'auto'>;
       intent: QuestionIntent;
       sources: SourceAttribution[];
@@ -165,6 +178,7 @@ export interface ChatStatusResponse {
   streamingSupported: boolean;
   storageBackend: 'supabase-pgvector' | 'local-fallback';
   embeddingProvider: string;
+  supportedLanguages?: LanguageOption[];
   tokenTelemetry: {
     totalRequests: number;
     successfulRequests: number;
