@@ -68,11 +68,13 @@ Each phase follows a strict gate: **IMPLEMENT → TEST → RUN → PREVIEW → V
   - Live `runtime-config.service.ts` applied directly to `ai.service.ts`, `rag.service.ts`, and `voice.service.ts` with zero secrets returned to browser.
   - `scripts/test-admin-phase7.mjs` verification suite.
 
-## Phase 8: Embeddable Chatbot Widget (`apps/widget`)
-- **Goals**: Build a lightweight `<script>` embeddable widget (`:5175`) for external websites such as `dhinesh-portfolio`.
-- **Deliverables**:
-  - Shadow DOM isolated floating launcher + drawer bundle (`jd-ai-widget.js`).
-  - Origin-allowlisted `/api/chat` integration with shared branding, personality modes, and multilingual support.
+## Phase 8: Embeddable Chatbot Widget (`apps/widget`) *(Completed)*
+- **Goals**: Build a lightweight `<script>` embeddable widget (`:5175`) for external websites such as `dhinesh-portfolio` and `jayavel-business-platform`.
+- **Delivered**:
+  - Zero-dependency Shadow DOM IIFE bundle (`apps/widget/dist/jd-ai-widget.js`) + Widget Studio & sample HTML site (`apps/widget/demos/sample-site.html`).
+  - Full customization (`position`, `primaryColor`, `theme`, `chatbotTitle`, `welcomeMessage`, `initialSuggestions`, `defaultLanguage`, `defaultMode`).
+  - Multilingual conversation context, SSE streaming, voice STT/TTS controls, and origin/public-key/rate-limit enforcement (`widgetSecurity.ts`, `widget.routes.ts`, `cors.ts`).
+  - Integrated and live-tested on `dhinesh-portfolio` (`:5176`), `jayavel-business-platform` (`:5177`), and standalone HTML (`:5175/demos/sample-site.html`); `docs/widget-integration.md` + `scripts/test-widget-phase8.mjs`.
 
 ## Phase 9: Security & Performance Optimization
 - **Goals**: Production hardening across API, database, AI prompts, and frontend bundles.

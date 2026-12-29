@@ -11,6 +11,7 @@ JD-AI/
 ├── apps/
 │   ├── web/                # React + TypeScript + Vite + Tailwind CSS public UI (:5173)
 │   ├── admin/              # Private authenticated JD-AI Admin Control Center (:5174)
+│   ├── widget/             # Standalone Shadow DOM embeddable widget + Studio (:5175)
 │   └── server/             # Node.js + Express + TypeScript centralized API (:5000)
 ├── packages/
 │   ├── shared/             # Shared TypeScript contracts (Chat, Avatar, User, Health)
@@ -117,6 +118,7 @@ npm run test:memory
 npm run test:multilingual
 npm run test:voice
 npm run test:admin
+npm run test:widget
 ```
 
 ---
@@ -164,7 +166,11 @@ npm run test:admin
 - **Hardened Admin Auth & Security (`admin-auth.service.ts`, `adminAuth.ts`, `0005_admin_dashboard_and_security.sql`)**: Salted `scrypt` password hashing, HMAC-signed HttpOnly cookies + Bearer sessions, brute-force lockouts, zero public registration (`403 ADMIN_REGISTRATION_DISABLED`), session revocation, password rotation, and security audit logging.
 - **Live Runtime Configuration & AI Playground (`runtime-config.service.ts`, `admin-data.service.ts`)**: Live provider/model/temperature/token/RAG/personality/voice/language updates applied directly to backend inference without leaking API keys, plus side-by-side Personal vs. Professional RAG & multilingual testing.
 
+### Completed in Phase 8
+- **Embeddable Shadow DOM Widget (`apps/widget` on `:5175`, 20 KB IIFE bundle `jd-ai-widget.js`)**: Self-contained floating launcher + expandable chat dialog isolated in Shadow DOM (`attachShadow({ mode: 'open' })`), featuring JD-AI branding, welcome message, starter suggestions, conversation context persistence, SSE streaming, Tamil/Thanglish/English/Hindi selector, Personal/Professional/Auto personality modes, voice input (STT) + Text-to-Speech (TTS), and mobile responsiveness (`320px+`).
+- **Customization & Widget Studio**: Configurable `position` (`bottom-right`/`bottom-left`), `primaryColor`, `theme` (`dark`/`light`), `chatbotTitle`, `welcomeMessage`, `initialSuggestions`, `defaultLanguage`, and `widgetKey` via `<script data-...>` attributes or `window.JDAIWidget.init(...)`. See [docs/widget-integration.md](./docs/widget-integration.md).
+- **Origin & Rate-Limit Security (`widgetSecurity.ts`, `widget.routes.ts`)**: Enforces `WIDGET_ALLOWED_ORIGINS` (CORS + `requireAuthorizedWidget`), public `WIDGET_PUBLIC_KEYS` validation, `WIDGET_RATE_LIMIT_MAX` abuse protection, Zod validation, and `Cross-Origin-Resource-Policy: cross-origin` script delivery without any API secrets in client scripts.
+
 ### Pending (Upcoming Phases)
 - **3D Avatar Upgrade**: Three.js `.glb` + Real-Photo asset rendering upgrade (`apps/web`)
-- **Phase 8**: Embeddable Chatbot Widget (`apps/widget`)
 - **Phase 9–12**: Security hardening, UI/UX polish, full QA, and production deployment

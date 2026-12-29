@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>JD-AI — Embeddable Widget Studio (:5175)</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+        background: #07070b;
+        background-image:
+          radial-gradient(circle at 15% 15%, rgba(91, 33, 182, 0.22), transparent 40%),
+          radial-gradient(circle at 85% 20%, rgba(236, 72, 153, 0.14), transparent 36%);
+        color: #f4f4f5;
+        padding: 24px;
+      }
+      .wrap {
+        max-width: 1040px;
+        margin: 0 auto;
+        display: grid;
+        gap: 20px;
+      }
+      .card {
+        border: 1px solid rgba(255,255,255,0.12);
+        background: rgba(17,17,25,0.85);
+        border-radius: 18px;
+        padding: 20px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 14px;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        color: #a1a1aa;
+        margin-bottom: 6px;
+      }
+      input, select, textarea {
+        width: 100%;
+        border: 1px solid rgba(255,255,255,0.14);
+        background: #0b0b12;
+        color: #fff;
+        border-radius: 10px;
+        padding: 9px 11px;
+        font-size: 13px;
+      }
+      button {
+        border: none;
+        border-radius: 10px;
+        padding: 10px 16px;
+        background: linear-gradient(135deg, #d946ef, #7c3aed);
+        color: #fff;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      pre {
+        margin: 0;
+        overflow-x: auto;
+        border-radius: 12px;
+        border: 1px solid rgba(255,255,255,0.12);
+        background: #050508;
+        padding: 14px;
+        font-size: 12px;
+        color: #e9d5ff;
+      }
+      .links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        font-size: 13px;
+      }
+      a { color: #f0abfc; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="card">
+        <h1 style="margin: 0 0 8px; font-size: 24px;">JD-AI Embeddable Chatbot Widget Studio</h1>
+        <p style="margin: 0 0 12px; color: #a1a1aa; font-size: 14px;">
+          Customize position, theme, primary color, welcome message, suggestions, and default language below. Click the floating launcher in the corner to preview live!
+        </p>
+        <div class="links">
+          <a href="/demos/sample-site.html">Open Standalone Sample HTML Website</a>
+          <a href="/jd-ai-widget.js" target="_blank">Inspect Compiled jd-ai-widget.js</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="grid">
+          <div>
+            <label for="cfg-title">Chatbot Title</label>
+            <input id="cfg-title" value="JD-AI Assistant" />
+          </div>
+          <div>
+            <label for="cfg-position">Widget Position</label>
+            <select id="cfg-position">
+              <option value="bottom-right">Bottom Right</option>
+              <option value="bottom-left">Bottom Left</option>
+            </select>
+          </div>
+          <div>
+            <label for="cfg-theme">Theme</label>
+            <select id="cfg-theme">
+              <option value="dark">Dark Luxury</option>
+              <option value="light">Light Clean</option>
+            </select>
+          </div>
+          <div>
+            <label for="cfg-color">Primary Color</label>
+            <input id="cfg-color" type="color" value="#d946ef" style="height: 38px; padding: 3px;" />
+          </div>
+          <div>
+            <label for="cfg-lang">Default Language</label>
+            <select id="cfg-lang">
+              <option value="auto">Auto Detect</option>
+              <option value="en">English</option>
+              <option value="ta">Tamil (தமிழ்)</option>
+              <option value="thanglish">Thanglish</option>
+              <option value="hi">Hindi (हिन्दी)</option>
+            </select>
+          </div>
+          <div>
+            <label for="cfg-key">Public Widget Site Key</label>
+            <input id="cfg-key" value="jd-widget-demo" />
+          </div>
+        </div>
+        <div style="margin-top: 14px;">
+          <label for="cfg-welcome">Welcome Message</label>
+          <input id="cfg-welcome" value="Hey! I'm JD-AI, the digital twin of Dhinesh Jayavel. Ask me about skills, projects, or experience!" />
+        </div>
+        <div style="margin-top: 14px;">
+          <label for="cfg-suggestions">Initial Suggestions (separated by |)</label>
+          <input id="cfg-suggestions" value="Who is Dhinesh Jayavel? | What technologies does he know? | Dhinesh enna projects pannirukaaru?" />
+        </div>
+        <div style="margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap;">
+          <button id="apply-btn" type="button">Apply &amp; Reload Live Widget</button>
+          <button id="open-btn" type="button" style="background: #27272a;">Open Floating Widget</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <label>Generated Website Embed Snippet (No API Secrets Required)</label>
+        <pre id="snippet-out"></pre>
+      </div>
+    </div>
+
+    <script type="module" src="/src/sandbox.ts"></script>
+  </body>
+</html>

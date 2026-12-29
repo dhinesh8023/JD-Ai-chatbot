@@ -58,6 +58,16 @@ const envSchema = z.object({
   ADMIN_PASSWORD_HASH: z.string().optional().default(''),
   ADMIN_SESSION_SECRET: z.string().optional().default(''),
   ADMIN_SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+
+  WIDGET_ALLOWED_ORIGINS: z
+    .string()
+    .default(
+      'http://localhost:5173,http://127.0.0.1:5173,http://localhost:5175,http://127.0.0.1:5175,http://localhost:5176,http://127.0.0.1:5176,http://localhost:5177,http://127.0.0.1:5177'
+    ),
+  WIDGET_PUBLIC_KEYS: z
+    .string()
+    .default('jd-portfolio-public,jayavel-events-public,jd-sample-public,jd-widget-demo'),
+  WIDGET_RATE_LIMIT_MAX: z.coerce.number().int().min(5).max(500).default(40),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -76,5 +86,11 @@ export const env = {
   supportedLanguages: [...BUILTIN_LANGUAGES, ...extraLanguages] as LanguageOption[],
   corsOrigins: raw.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim())
+    .filter(Boolean),
+  widgetAllowedOrigins: raw.WIDGET_ALLOWED_ORIGINS.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+  widgetPublicKeys: raw.WIDGET_PUBLIC_KEYS.split(',')
+    .map((k) => k.trim())
     .filter(Boolean),
 };

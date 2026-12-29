@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sample External HTML Website — JD-AI Widget Integration</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: Georgia, "Times New Roman", serif;
+        background: #f8fafc;
+        color: #0f172a;
+        line-height: 1.65;
+      }
+      header {
+        background: #1e293b;
+        color: #fff;
+        padding: 20px 28px;
+      }
+      main {
+        max-width: 820px;
+        margin: 36px auto;
+        padding: 0 20px;
+      }
+      .box {
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        border-radius: 12px;
+        padding: 24px;
+      }
+      code {
+        background: #f1f5f9;
+        padding: 2px 6px;
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1 style="margin: 0; font-size: 20px;">Sample Partner HTML Site</h1>
+    </header>
+    <main>
+      <div class="box">
+        <h2>Standalone HTML Integration Test</h2>
+        <p>
+          This page uses a plain light theme and custom serif CSS (intentionally contrasting with JD-AI) to prove that the Shadow DOM isolated
+          <code>jd-ai-widget.js</code> script mounts cleanly without style leakage.
+        </p>
+        <p>
+          Click the floating launcher button in the bottom-right corner to chat with Dhinesh Jayavel&apos;s AI Twin in English, Tamil, or Thanglish.
+        </p>
+      </div>
+    </main>
+
+    <script
+      src="/jd-ai-widget.js"
+      data-api-base="http://127.0.0.1:5000"
+      data-widget-key="jd-sample-public"
+      data-position="bottom-right"
+      data-theme="light"
+      data-primary-color="#7c3aed"
+      data-title="JD-AI Partner Widget"
+      data-welcome="Vanakkam! Ask JD-AI about Dhinesh Jayavel's projects, skills, or portfolio."
+      data-suggestions="Who is Dhinesh Jayavel?|Tell me about his projects.|Dhinesh enna technologies use pannirukaaru?"
+      defer
+    ></script>
+  </body>
+</html>

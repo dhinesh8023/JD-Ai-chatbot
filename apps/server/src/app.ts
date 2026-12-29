@@ -1,4 +1,7 @@
 import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { env } from './config/env.js';
@@ -11,6 +14,7 @@ import { dashboardRouter } from './routes/dashboard.routes.js';
 import { healthRouter } from './routes/health.routes.js';
 import { knowledgeRouter } from './routes/knowledge.routes.js';
 import { voiceRouter } from './routes/voice.routes.js';
+import { widgetRouter } from './routes/widget.routes.js';
 
 export function createApp() {
   const app = express();
@@ -52,6 +56,20 @@ export function createApp() {
   app.use('/api/knowledge', knowledgeRouter);
   app.use('/api/voice', voiceRouter);
   app.use('/api/admin', adminRouter);
+  app.use('/api/widget', widgetRouter);
+
+  // Serve compiled embeddable widget bundle for cross-origin <script src="..."> embeds
+  app.get('/jd-ai-widget.js', (_req, res) => {
+    const __dirname = path.dirname(fileURLToPath(import.meta.url));
+    const bundlePath = path.resolve(__dirname, '../../widget/dist/jd-ai-widget.js');
+    if (!fs.existsSync(bundlePath)) {
+      res.status(404).type('text/plain').send('Widget bundle not built yet. Run npm run build:widget.');
+      return;
+    }
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.type('application/javascript').send(fs.readFileSync(bundlePath, 'utf8'));
+  });
 
   app.use(notFoundHandler);
   app.use(errorHandler);
