@@ -38,9 +38,9 @@ export interface AppShellProps {
 
 const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Bot; badge?: string }> = [
   { id: 'workspace', label: 'AI Twin Workspace', icon: MessageSquareCode },
-  { id: 'identity', label: 'Knowledge Base', icon: UserCircle2, badge: 'Phase 2' },
+  { id: 'identity', label: 'Knowledge Base', icon: UserCircle2, badge: 'RAG' },
   { id: 'dashboard', label: 'System Dashboard', icon: Activity },
-  { id: 'settings', label: 'Preferences', icon: Settings, badge: 'Phase 4' },
+  { id: 'settings', label: 'Preferences', icon: Settings, badge: 'Voice & Mem' },
 ];
 
 export function AppShell({
@@ -102,7 +102,7 @@ export function AppShell({
             <span className="font-display text-sm font-bold tracking-wide text-white">
               {JD_AI_BRAND.name}
             </span>
-            <span className="ml-1.5 text-[10px] text-amber-300 font-medium">P5</span>
+            <span className="ml-1.5 text-[10px] text-amber-300 font-medium">P6</span>
           </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -147,7 +147,7 @@ export function AppShell({
                   <p className="text-[11px] text-zinc-400">{JD_AI_BRAND.ownerName}</p>
                 </div>
               </div>
-              <Badge tone="gold">v0.4</Badge>
+              <Badge tone="gold">v0.6</Badge>
             </div>
 
             <p className="mt-3 text-xs text-zinc-400 leading-relaxed">
@@ -314,7 +314,7 @@ export function AppShell({
           </div>
           <div className="flex items-center justify-between">
             <span className="text-zinc-400">Current Stage</span>
-            <span className="font-medium text-amber-300">Phase 5</span>
+            <span className="font-medium text-amber-300">Phase 6</span>
           </div>
         </div>
       </aside>

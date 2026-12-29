@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { ChatMessage } from '@jd-ai/shared';
 import { AppShell, type NavTab } from './components/AppShell';
 import { useAvatarModule } from './modules/avatar/useAvatarModule';
 import { useChatModule } from './modules/chat/useChatModule';
+import { useVoiceModule } from './modules/voice/useVoiceModule';
 import { DashboardPage } from './pages/DashboardPage';
 import { KnowledgePage } from './pages/KnowledgePage';
 import { PreferencesPage } from './pages/PreferencesPage';
@@ -9,6 +11,7 @@ import { WorkspacePage } from './pages/WorkspacePage';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('workspace');
+  const assistantCompleteRef = useRef<(msg: ChatMessage) => void>(() => {});
 
   const {
     avatarState,
@@ -17,6 +20,11 @@ export function App() {
     setDisplayMode,
     setAnimationState,
   } = useAvatarModule();
+
+  const voice = useVoiceModule({
+    onAvatarStateChange: setAnimationState,
+  });
+  assistantCompleteRef.current = voice.handleAssistantMessageComplete;
 
   const {
     sessionId,
@@ -56,6 +64,7 @@ export function App() {
     dismissError,
   } = useChatModule({
     onAvatarStateChange: setAnimationState,
+    onAssistantMessageComplete: (msg) => assistantCompleteRef.current(msg),
   });
 
   return (
@@ -104,6 +113,29 @@ export function App() {
           onNewChat={createNewChat}
           onClearConversation={() => void clearConversation()}
           onDismissError={dismissError}
+          voiceSettings={voice.settings}
+          voiceConfig={voice.voiceConfig}
+          recordingStatus={voice.recordingStatus}
+          interimTranscript={voice.interimTranscript}
+          transcriptPreview={voice.transcriptPreview}
+          playbackStatus={voice.playbackStatus}
+          speakingMessageId={voice.speakingMessageId}
+          activeSpokenText={voice.activeSpokenText}
+          availableVoices={voice.availableVoices}
+          speechLocales={voice.speechLocales}
+          voiceError={voice.voiceError}
+          sttSupported={voice.sttSupported}
+          onUpdateVoiceSettings={voice.updateSettings}
+          onStartRecording={voice.startRecording}
+          onStopRecording={voice.stopRecording}
+          onCancelRecording={voice.cancelRecording}
+          onTranscriptPreviewChange={voice.setTranscriptPreview}
+          onDiscardTranscriptPreview={voice.discardPreview}
+          onSpeakText={voice.speakText}
+          onPauseSpeech={voice.pausePlayback}
+          onResumeSpeech={voice.resumePlayback}
+          onStopSpeech={voice.stopPlayback}
+          onDismissVoiceError={voice.dismissVoiceError}
         />
       ) : null}
 
@@ -116,6 +148,11 @@ export function App() {
           sessionId={sessionId}
           memory={visitorMemory}
           supportedLanguages={supportedLanguages}
+          voiceSettings={voice.settings}
+          voiceConfig={voice.voiceConfig}
+          availableVoices={voice.availableVoices}
+          speechLocales={voice.speechLocales}
+          onUpdateVoiceSettings={voice.updateSettings}
           onUpdateMemory={updateVisitorMemoryPreferences}
           onClearMemory={clearVisitorMemory}
         />

@@ -53,12 +53,12 @@ Each phase follows a strict gate: **IMPLEMENT → TEST → RUN → PREVIEW → V
   - Real-Photo display mode with smooth transition and speaking pulse indicator.
   - WebGL fallback on low-end mobile devices and dynamic `avatar_assets` loading from Supabase Storage.
 
-## Phase 6: Voice Interaction & Speech Synchronization
+## Phase 6: Voice Interaction & Speech Synchronization *(Completed)*
 - **Goals**: Hands-free microphone STT, configurable TTS playback, and avatar speech synchronization.
-- **Deliverables**:
-  - Microphone capture & permission error handling + configurable STT (Web Speech API baseline + cloud Whisper adapter for Tamil/Thanglish/Hindi accuracy).
-  - TTS service + Play/Pause/Stop/Mute controls and loading indicators.
-  - Web Audio amplitude / viseme callbacks driving 3D avatar lip-sync and Real-Photo indicator.
+- **Delivered**:
+  - Speech-to-Text (`useVoiceModule.ts`, `POST /api/voice/stt`): English (`en-IN`, `en-US`), Tamil (`ta-IN`), Hindi (`hi-IN`) recognition via Web Speech API or cloud Whisper (`openai` / `groq`), permission/no-speech/network error handling, live listening indicator, recording cancellation, and editable transcription preview before sending.
+  - Text-to-Speech (`VoicePlayerBar.tsx`, `POST /api/voice/tts`): Play, Pause, Resume, Stop, speed (`0.75x`–`1.5x`), voice selector, auto-speak toggle, per-message Read Aloud button, and optional OpenAI / ElevenLabs cloud TTS.
+  - Live `listening` / `speaking` visual sync in `AvatarStage.tsx`, documented provider pricing/limitations in `docs/voice-providers.md`, and `scripts/test-voice-phase6.mjs`.
 
 ## Phase 7: Admin Dashboard & Complete Management System (`apps/admin`)
 - **Goals**: Build `apps/admin` (`:5174`) as a secure private console backed by real Express APIs and Supabase.

@@ -5,8 +5,10 @@ import {
   BrainCircuit,
   Check,
   Copy,
+  Edit3,
   Globe,
   Mic,
+  MicOff,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -18,17 +20,25 @@ import {
   ThumbsUp,
   Trash2,
   User,
+  Volume2,
+  X,
 } from 'lucide-react';
 import {
   BUILTIN_LANGUAGES,
   PERSONALITY_MODES,
+  SPEECH_LOCALES,
   type ChatMessage,
   type ChatStatusResponse,
   type LanguageOption,
   type MessageFeedback,
   type PersonalityMode,
+  type PlaybackStatus,
   type RagDiagnostics,
+  type RecordingStatus,
+  type SpeechLocaleOption,
   type SupportedLanguage,
+  type VoiceConfigResponse,
+  type VoiceSettings,
 } from '@jd-ai/shared';
 import {
   Badge,
@@ -37,6 +47,7 @@ import {
   ErrorBanner,
   StatusPill,
 } from '@jd-ai/ui';
+import { VoicePlayerBar } from '../voice/VoicePlayerBar';
 
 export interface ChatWorkspaceProps {
   messages: ChatMessage[];
@@ -64,6 +75,32 @@ export interface ChatWorkspaceProps {
   onNewChat: () => void;
   onClearConversation: () => void;
   onDismissError: () => void;
+  voiceSettings: VoiceSettings;
+  voiceConfig: VoiceConfigResponse | null;
+  recordingStatus: RecordingStatus;
+  interimTranscript: string;
+  transcriptPreview: string;
+  playbackStatus: PlaybackStatus;
+  speakingMessageId: string | null;
+  activeSpokenText: string;
+  availableVoices: SpeechSynthesisVoice[];
+  speechLocales?: SpeechLocaleOption[];
+  voiceError: string | null;
+  sttSupported: boolean;
+  onUpdateVoiceSettings: (patch: Partial<VoiceSettings>) => void;
+  onStartRecording: (localeOverride?: string) => Promise<void>;
+  onStopRecording: () => void;
+  onCancelRecording: () => void;
+  onTranscriptPreviewChange: (text: string) => void;
+  onDiscardTranscriptPreview: () => void;
+  onSpeakText: (
+    text: string,
+    opts?: { messageId?: string; languageHint?: string }
+  ) => Promise<void>;
+  onPauseSpeech: () => void;
+  onResumeSpeech: () => void;
+  onStopSpeech: () => void;
+  onDismissVoiceError: () => void;
 }
 
 const SUGGESTED_QUESTIONS = [
@@ -112,9 +149,39 @@ export function ChatWorkspace({
   onNewChat,
   onClearConversation,
   onDismissError,
+  voiceSettings,
+  voiceConfig,
+  recordingStatus,
+  interimTranscript,
+  transcriptPreview,
+  playbackStatus,
+  speakingMessageId,
+  activeSpokenText,
+  availableVoices,
+  speechLocales = SPEECH_LOCALES,
+  voiceError,
+  sttSupported,
+  onUpdateVoiceSettings,
+  onStartRecording,
+  onStopRecording,
+  onCancelRecording,
+  onTranscriptPreviewChange,
+  onDiscardTranscriptPreview,
+  onSpeakText,
+  onPauseSpeech,
+  onResumeSpeech,
+  onStopSpeech,
+  onDismissVoiceError,
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const handleConfirmTranscriptSend = async () => {
+    const cleaned = transcriptPreview.trim();
+    if (!cleaned || isSending) return;
+    onDiscardTranscriptPreview();
+    await onSendMessage(cleaned);
+  };
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -280,6 +347,29 @@ export function ChatWorkspace({
             ) : null}
           </div>
         ) : null}
+
+        {/* Voice Controls & TTS Playback Bar */}
+        <VoicePlayerBar
+          playbackStatus={playbackStatus}
+          activeSpokenText={activeSpokenText}
+          settings={voiceSettings}
+          speechLocales={speechLocales}
+          availableVoices={availableVoices}
+          voiceConfig={voiceConfig}
+          onUpdateSettings={onUpdateVoiceSettings}
+          onPause={onPauseSpeech}
+          onResume={onResumeSpeech}
+          onStop={onStopSpeech}
+          onReplayLast={
+            lastAssistant
+              ? () =>
+                  void onSpeakText(lastAssistant.content, {
+                    messageId: lastAssistant.id,
+                    languageHint: lastAssistant.detectedLanguage,
+                  })
+              : undefined
+          }
+        />
       </div>
 
       {/* Chat Message Area / Welcome Screen */}
@@ -406,6 +496,39 @@ export function ChatWorkspace({
                       </div>
 
                       <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (
+                              speakingMessageId === msg.id &&
+                              (playbackStatus === 'playing' || playbackStatus === 'paused')
+                            ) {
+                              onStopSpeech();
+                            } else {
+                              void onSpeakText(msg.content, {
+                                messageId: msg.id,
+                                languageHint: msg.detectedLanguage,
+                              });
+                            }
+                          }}
+                          title={
+                            speakingMessageId === msg.id && playbackStatus === 'playing'
+                              ? 'Stop reading aloud'
+                              : 'Read response aloud'
+                          }
+                          aria-label={
+                            speakingMessageId === msg.id && playbackStatus === 'playing'
+                              ? 'Stop reading aloud'
+                              : 'Read response aloud'
+                          }
+                          className={`rounded-lg p-1.5 transition ${
+                            speakingMessageId === msg.id && playbackStatus === 'playing'
+                              ? 'bg-fuchsia-500/20 text-fuchsia-300 animate-pulse'
+                              : 'text-zinc-400 hover:bg-white/10 hover:text-white'
+                          }`}
+                        >
+                          <Volume2 className="h-3.5 w-3.5" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => void handleCopy(msg.id, msg.content)}
@@ -606,6 +729,131 @@ export function ChatWorkspace({
         </div>
       ) : null}
 
+      {/* Voice Error Banner */}
+      {voiceError ? (
+        <div className="mb-3">
+          <ErrorBanner
+            title="Voice Interaction"
+            message={voiceError}
+            action={
+              <Button variant="ghost" size="sm" onClick={onDismissVoiceError}>
+                Dismiss
+              </Button>
+            }
+          />
+        </div>
+      ) : null}
+
+      {/* Voice Recording Live Status */}
+      {recordingStatus === 'requesting_permission' ||
+      recordingStatus === 'recording' ||
+      recordingStatus === 'transcribing' ? (
+        <div className="mb-3 rounded-xl border border-emerald-500/35 bg-emerald-950/25 p-3 text-xs space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-emerald-300 font-medium">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400" />
+              </span>
+              <span>
+                {recordingStatus === 'requesting_permission'
+                  ? 'Requesting microphone permission...'
+                  : recordingStatus === 'transcribing'
+                    ? 'Transcribing speech...'
+                    : `Listening (${voiceSettings.speechLocale})... Speak naturally`}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {recordingStatus === 'recording' ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={onStopRecording}
+                  className="min-h-[30px] text-[11px]"
+                >
+                  <Square className="h-3 w-3" />
+                  Finish
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onCancelRecording}
+                className="min-h-[30px] text-[11px]"
+              >
+                <X className="h-3 w-3" />
+                Cancel
+              </Button>
+            </div>
+          </div>
+
+          {interimTranscript ? (
+            <p className="rounded-lg bg-black/35 px-3 py-2 text-zinc-200 italic break-words">
+              &ldquo;{interimTranscript}&rdquo;
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Editable Transcription Preview Before Sending */}
+      {recordingStatus === 'preview' ? (
+        <div className="mb-3 rounded-xl border border-fuchsia-500/35 bg-fuchsia-950/20 p-3 text-xs space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-medium text-fuchsia-200">
+              <Edit3 className="h-3.5 w-3.5" />
+              Review &amp; Edit Transcription ({voiceSettings.speechLocale})
+            </span>
+            <button
+              type="button"
+              onClick={onDiscardTranscriptPreview}
+              aria-label="Discard transcription"
+              className="text-zinc-400 hover:text-white p-1"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <textarea
+            rows={2}
+            value={transcriptPreview}
+            onChange={(e) => onTranscriptPreviewChange(e.target.value)}
+            aria-label="Transcription preview"
+            className="w-full rounded-xl border border-white/15 bg-black/45 px-3 py-2 text-xs sm:text-sm text-white focus:border-fuchsia-400 focus:outline-none"
+          />
+
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onDiscardTranscriptPreview}
+            >
+              Discard
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void onStartRecording()}
+            >
+              <Mic className="h-3.5 w-3.5" />
+              Re-record
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={!transcriptPreview.trim() || isSending}
+              onClick={() => void handleConfirmTranscriptSend()}
+            >
+              <Send className="h-3.5 w-3.5" />
+              Confirm &amp; Send
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       {/* Message Input Composer */}
       <form
         onSubmit={(e) => void handleSubmit(e)}
@@ -613,12 +861,41 @@ export function ChatWorkspace({
       >
         <button
           type="button"
-          disabled
-          aria-label="Microphone button placeholder (Phase 6)"
-          title="Voice input activates in Phase 6"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/5 text-zinc-500 border border-white/5 cursor-not-allowed"
+          onClick={() => {
+            if (recordingStatus === 'recording') {
+              onStopRecording();
+            } else {
+              void onStartRecording();
+            }
+          }}
+          disabled={isSending || recordingStatus === 'transcribing'}
+          aria-label={
+            recordingStatus === 'recording'
+              ? 'Stop voice recording'
+              : 'Start voice input'
+          }
+          title={
+            !sttSupported
+              ? 'Voice recognition unavailable in this browser (click for details)'
+              : recordingStatus === 'recording'
+                ? 'Stop listening and preview text'
+                : `Speak in ${voiceSettings.speechLocale}`
+          }
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
+            recordingStatus === 'recording'
+              ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200 animate-pulse shadow-md shadow-emerald-500/20'
+              : !sttSupported
+                ? 'border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                : 'border-white/10 bg-white/5 text-zinc-200 hover:border-fuchsia-400/50 hover:bg-fuchsia-500/15 hover:text-fuchsia-200'
+          }`}
         >
-          <Mic className="h-4 w-4" />
+          {recordingStatus === 'recording' ? (
+            <Square className="h-4 w-4" />
+          ) : !sttSupported ? (
+            <MicOff className="h-4 w-4" />
+          ) : (
+            <Mic className="h-4 w-4" />
+          )}
         </button>
 
         <input

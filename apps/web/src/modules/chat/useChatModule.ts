@@ -33,6 +33,7 @@ export interface ConversationThread {
 
 export interface UseChatModuleOptions {
   onAvatarStateChange?: (state: AvatarAnimationState) => void;
+  onAssistantMessageComplete?: (message: ChatMessage) => void;
 }
 
 const SESSION_STORAGE_KEY = 'jd_ai_visitor_session_id';
@@ -67,7 +68,7 @@ function createEmptyThread(
 }
 
 export function useChatModule(options: UseChatModuleOptions = {}) {
-  const { onAvatarStateChange } = options;
+  const { onAvatarStateChange, onAssistantMessageComplete } = options;
 
   const sessionId = useMemo(() => getOrCreateSessionId(), []);
   const initialThread = useMemo(() => createEmptyThread(), []);
@@ -515,6 +516,7 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
                 })
               );
               onAvatarStateChange?.('speaking');
+              onAssistantMessageComplete?.(finalResp.message);
               void refreshStatus();
               void refreshVisitorMemory();
             } else if (evt.type === 'error') {
@@ -560,6 +562,7 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
       activeThread.language,
       activeThread.mode,
       isSending,
+      onAssistantMessageComplete,
       onAvatarStateChange,
       refreshStatus,
       refreshVisitorMemory,
@@ -617,6 +620,7 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
           )
         );
         onAvatarStateChange?.('speaking');
+        onAssistantMessageComplete?.(res.message);
         void refreshStatus();
       } catch (err) {
         if (err instanceof ApiClientError) {
@@ -635,6 +639,7 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
       activeThread.language,
       activeThread.mode,
       isSending,
+      onAssistantMessageComplete,
       onAvatarStateChange,
       refreshStatus,
       sessionId,

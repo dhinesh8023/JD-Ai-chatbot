@@ -9,8 +9,13 @@ import type {
   LanguageOption,
   MessageFeedback,
   PersonalityMode,
+  PlaybackStatus,
   RagDiagnostics,
+  RecordingStatus,
+  SpeechLocaleOption,
   SupportedLanguage,
+  VoiceConfigResponse,
+  VoiceSettings,
 } from '@jd-ai/shared';
 import { AvatarStage } from '../modules/avatar/AvatarStage';
 import { ChatWorkspace } from '../modules/chat/ChatWorkspace';
@@ -46,6 +51,32 @@ export interface WorkspacePageProps {
   onNewChat: () => void;
   onClearConversation: () => void;
   onDismissError: () => void;
+  voiceSettings: VoiceSettings;
+  voiceConfig: VoiceConfigResponse | null;
+  recordingStatus: RecordingStatus;
+  interimTranscript: string;
+  transcriptPreview: string;
+  playbackStatus: PlaybackStatus;
+  speakingMessageId: string | null;
+  activeSpokenText: string;
+  availableVoices: SpeechSynthesisVoice[];
+  speechLocales: SpeechLocaleOption[];
+  voiceError: string | null;
+  sttSupported: boolean;
+  onUpdateVoiceSettings: (patch: Partial<VoiceSettings>) => void;
+  onStartRecording: (localeOverride?: string) => Promise<void>;
+  onStopRecording: () => void;
+  onCancelRecording: () => void;
+  onTranscriptPreviewChange: (text: string) => void;
+  onDiscardTranscriptPreview: () => void;
+  onSpeakText: (
+    text: string,
+    opts?: { messageId?: string; languageHint?: string }
+  ) => Promise<void>;
+  onPauseSpeech: () => void;
+  onResumeSpeech: () => void;
+  onStopSpeech: () => void;
+  onDismissVoiceError: () => void;
 }
 
 export function WorkspacePage({
@@ -79,6 +110,29 @@ export function WorkspacePage({
   onNewChat,
   onClearConversation,
   onDismissError,
+  voiceSettings,
+  voiceConfig,
+  recordingStatus,
+  interimTranscript,
+  transcriptPreview,
+  playbackStatus,
+  speakingMessageId,
+  activeSpokenText,
+  availableVoices,
+  speechLocales,
+  voiceError,
+  sttSupported,
+  onUpdateVoiceSettings,
+  onStartRecording,
+  onStopRecording,
+  onCancelRecording,
+  onTranscriptPreviewChange,
+  onDiscardTranscriptPreview,
+  onSpeakText,
+  onPauseSpeech,
+  onResumeSpeech,
+  onStopSpeech,
+  onDismissVoiceError,
 }: WorkspacePageProps) {
   return (
     <div className="space-y-4 sm:space-y-5 min-w-0">
@@ -86,13 +140,13 @@ export function WorkspacePage({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="magenta">Personal AI Twin</Badge>
-            <Badge tone="purple">Conversational Memory</Badge>
+            <Badge tone="purple">Voice + Multilingual RAG</Badge>
           </div>
           <h2 className="mt-2 font-display text-xl sm:text-3xl font-bold tracking-tight text-white break-words">
             Meet JD-AI — Digital Identity of Dhinesh Jayavel
           </h2>
           <p className="mt-1 text-xs sm:text-sm text-zinc-400">
-            Context-aware multi-turn conversations, streaming responses, and isolated session memory.
+            Hands-free English &amp; Tamil voice interaction, multilingual RAG, streaming responses, and isolated session memory.
           </p>
         </div>
       </div>
@@ -103,6 +157,9 @@ export function WorkspacePage({
             avatarState={avatarState}
             assetConfig={assetConfig}
             configError={configError}
+            recordingStatus={recordingStatus}
+            playbackStatus={playbackStatus}
+            speechLocale={voiceSettings.speechLocale}
             onDisplayModeChange={onDisplayModeChange}
             onAnimationStateChange={onAnimationStateChange}
           />
@@ -134,6 +191,29 @@ export function WorkspacePage({
             onNewChat={onNewChat}
             onClearConversation={onClearConversation}
             onDismissError={onDismissError}
+            voiceSettings={voiceSettings}
+            voiceConfig={voiceConfig}
+            recordingStatus={recordingStatus}
+            interimTranscript={interimTranscript}
+            transcriptPreview={transcriptPreview}
+            playbackStatus={playbackStatus}
+            speakingMessageId={speakingMessageId}
+            activeSpokenText={activeSpokenText}
+            availableVoices={availableVoices}
+            speechLocales={speechLocales}
+            voiceError={voiceError}
+            sttSupported={sttSupported}
+            onUpdateVoiceSettings={onUpdateVoiceSettings}
+            onStartRecording={onStartRecording}
+            onStopRecording={onStopRecording}
+            onCancelRecording={onCancelRecording}
+            onTranscriptPreviewChange={onTranscriptPreviewChange}
+            onDiscardTranscriptPreview={onDiscardTranscriptPreview}
+            onSpeakText={onSpeakText}
+            onPauseSpeech={onPauseSpeech}
+            onResumeSpeech={onResumeSpeech}
+            onStopSpeech={onStopSpeech}
+            onDismissVoiceError={onDismissVoiceError}
           />
         </div>
       </div>

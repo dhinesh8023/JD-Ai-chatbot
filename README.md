@@ -114,6 +114,7 @@ npm run test:knowledge
 npm run test:rag
 npm run test:memory
 npm run test:multilingual
+npm run test:voice
 ```
 
 ---
@@ -151,9 +152,12 @@ npm run test:multilingual
 - **Cross-Lingual RAG & Factual Consistency**: Concept expansion bridges Tamil/Thanglish/Hindi queries to identical verified English knowledge chunks while keeping technical terms, project details, qualifications, dates, and achievements strictly accurate.
 - **Dynamic Language Selector**: `GET /api/chat/languages` drives both `ChatWorkspace` and `PreferencesPage` selectors.
 
+### Completed in Phase 6
+- **Speech-to-Text (`useVoiceModule.ts` + `/api/voice/stt`)**: Browser Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) and optional cloud Whisper (`openai` / `groq`) support for **English (`en-IN`, `en-US`)**, **Tamil (`ta-IN`)**, and **Hindi (`hi-IN`)**, with explicit microphone permission handling, live interim transcript indicator, recording cancellation, and editable transcription preview before sending.
+- **Text-to-Speech & Audio Controls (`VoicePlayerBar.tsx` + `/api/voice/tts`)**: Browser `SpeechSynthesis` and optional cloud TTS (`openai` / `elevenlabs`) with Play, Pause, Resume, Stop, speed control (`0.75x`–`1.5x`), voice profile selector, auto-speak toggle, and per-message `Read response aloud` controls.
+- **Avatar Synchronization & Provider Documentation**: Live `listening` sonar rings and `speaking` waveform visualizer in `AvatarStage.tsx`; pricing, setup, and limitations documented in [docs/voice-providers.md](./docs/voice-providers.md).
+
 ### Pending (Upcoming Phases)
-- **Phase 6**: Voice interaction (STT/TTS) & speech synchronization
-- **Phase 4**: Multilingual (English / Tamil / Thanglish / Hindi) & personality intelligence
-- **Phase 5–6**: Three.js 3D `.glb` + Real-Photo avatar rendering & Voice STT/TTS lip-sync
+- **3D Avatar Upgrade**: Three.js `.glb` + Real-Photo asset rendering upgrade (`apps/web`)
 - **Phase 7–8**: Separate Private Admin Dashboard (`apps/admin`) & Embeddable Widget (`apps/widget`)
 - **Phase 9–12**: Security hardening, UI/UX polish, full QA, and production deployment

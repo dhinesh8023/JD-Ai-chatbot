@@ -41,6 +41,17 @@ const envSchema = z.object({
   GEMINI_BASE_URL: z.string().optional().default(''),
   OPENAI_API_KEY: z.string().optional().default(''),
   OPENAI_BASE_URL: z.string().optional().default(''),
+
+  STT_PROVIDER: z.enum(['web-speech', 'openai', 'groq']).default('web-speech'),
+  STT_MODEL: z.string().optional().default('whisper-1'),
+  STT_BASE_URL: z.string().optional().default('https://api.openai.com/v1'),
+  STT_API_KEY: z.string().optional().default(''),
+
+  TTS_PROVIDER: z.enum(['web-speech', 'openai', 'elevenlabs']).default('web-speech'),
+  TTS_MODEL: z.string().optional().default('gpt-4o-mini-tts'),
+  TTS_VOICE_ID: z.string().optional().default('alloy'),
+  TTS_BASE_URL: z.string().optional().default('https://api.openai.com/v1'),
+  TTS_API_KEY: z.string().optional().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);

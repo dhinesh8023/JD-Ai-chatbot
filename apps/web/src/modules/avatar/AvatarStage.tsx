@@ -1,11 +1,21 @@
 import { Box, Camera, Mic, Sparkles, Volume2, Waves } from 'lucide-react';
-import type { AvatarAnimationState, AvatarAssetConfig, AvatarDisplayMode, AvatarState } from '@jd-ai/shared';
+import type {
+  AvatarAnimationState,
+  AvatarAssetConfig,
+  AvatarDisplayMode,
+  AvatarState,
+  PlaybackStatus,
+  RecordingStatus,
+} from '@jd-ai/shared';
 import { Badge, Card, ErrorBanner, StatusPill } from '@jd-ai/ui';
 
 export interface AvatarStageProps {
   avatarState: AvatarState;
   assetConfig: AvatarAssetConfig | null;
   configError: string | null;
+  recordingStatus?: RecordingStatus;
+  playbackStatus?: PlaybackStatus;
+  speechLocale?: string;
   onDisplayModeChange: (mode: AvatarDisplayMode) => void;
   onAnimationStateChange: (state: AvatarAnimationState) => void;
 }
@@ -21,10 +31,17 @@ export function AvatarStage({
   avatarState,
   assetConfig,
   configError,
+  recordingStatus = 'idle',
+  playbackStatus = 'idle',
+  speechLocale = 'en-IN',
   onDisplayModeChange,
   onAnimationStateChange,
 }: AvatarStageProps) {
-  const { displayMode, animationState, voiceReady } = avatarState;
+  const { displayMode, animationState } = avatarState;
+  const isVoiceActive =
+    recordingStatus === 'recording' ||
+    playbackStatus === 'playing' ||
+    playbackStatus === 'loading';
 
   return (
     <Card glow className="flex flex-col h-full p-3 sm:p-5 min-w-0">
@@ -35,10 +52,16 @@ export function AvatarStage({
             <h2 className="font-display text-base font-semibold text-white">
               Interactive AI Twin
             </h2>
-            <Badge tone="gold">Phase 1 Stage</Badge>
+            <Badge tone={isVoiceActive ? 'magenta' : 'gold'}>
+              {playbackStatus === 'playing'
+                ? 'Speaking Live'
+                : recordingStatus === 'recording'
+                  ? 'Listening Live'
+                  : 'Voice Sync Ready'}
+            </Badge>
           </div>
           <p className="mt-0.5 text-xs text-zinc-400">
-            Modular avatar engine ready for 3D .glb &amp; Real-Photo assets
+            Voice-synchronized twin stage • Ready for 3D .glb &amp; Real-Photo assets
           </p>
         </div>
 
@@ -100,12 +123,20 @@ export function AvatarStage({
           <div
             className={`relative flex h-36 w-36 sm:h-40 sm:w-40 items-center justify-center rounded-full border transition-all duration-500 animate-float ${
               animationState === 'speaking'
-                ? 'border-fuchsia-400/70 bg-fuchsia-500/10 shadow-[0_0_50px_rgba(236,72,153,0.4)]'
-                : animationState === 'thinking'
-                  ? 'border-amber-400/60 bg-amber-500/10 shadow-[0_0_45px_rgba(245,158,11,0.3)]'
-                  : 'border-violet-400/40 bg-violet-500/10 shadow-[0_0_35px_rgba(124,58,237,0.25)]'
+                ? 'border-fuchsia-400/80 bg-fuchsia-500/15 shadow-[0_0_55px_rgba(236,72,153,0.45)]'
+                : animationState === 'listening'
+                  ? 'border-emerald-400/75 bg-emerald-500/15 shadow-[0_0_50px_rgba(16,185,129,0.35)]'
+                  : animationState === 'thinking'
+                    ? 'border-amber-400/60 bg-amber-500/10 shadow-[0_0_45px_rgba(245,158,11,0.3)]'
+                    : 'border-violet-400/40 bg-violet-500/10 shadow-[0_0_35px_rgba(124,58,237,0.25)]'
             }`}
           >
+            {animationState === 'listening' ? (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-3 rounded-full border border-emerald-400/40 animate-ping"
+              />
+            ) : null}
             <div className="flex flex-col items-center gap-2">
               {displayMode === '3d' ? (
                 <Sparkles className="h-10 w-10 text-fuchsia-300" />
@@ -115,6 +146,15 @@ export function AvatarStage({
               <span className="font-display text-xs font-semibold tracking-widest uppercase text-zinc-200">
                 {displayMode === '3d' ? '3D Canvas Slot' : 'Real Photo Slot'}
               </span>
+              {animationState === 'speaking' ? (
+                <div className="flex items-end gap-1 h-4" aria-label="Voice speaking visualizer">
+                  <span className="w-1 h-2 rounded-full bg-fuchsia-400 animate-pulse" />
+                  <span className="w-1 h-4 rounded-full bg-amber-300 animate-pulse [animation-delay:120ms]" />
+                  <span className="w-1 h-3 rounded-full bg-violet-300 animate-pulse [animation-delay:240ms]" />
+                  <span className="w-1 h-4 rounded-full bg-fuchsia-400 animate-pulse [animation-delay:360ms]" />
+                  <span className="w-1 h-2 rounded-full bg-amber-300 animate-pulse [animation-delay:480ms]" />
+                </div>
+              ) : null}
             </div>
           </div>
 
@@ -179,9 +219,25 @@ export function AvatarStage({
             <span>Voice &amp; Lip-Sync Bridge</span>
           </div>
           <div className="flex items-center gap-2 text-zinc-400">
-            <Mic className="h-3.5 w-3.5" />
-            <Volume2 className="h-3.5 w-3.5" />
-            <span className="text-[11px]">{voiceReady ? 'Ready' : 'Phase 6'}</span>
+            <Mic
+              className={`h-3.5 w-3.5 ${
+                recordingStatus === 'recording' ? 'text-emerald-400 animate-pulse' : ''
+              }`}
+            />
+            <Volume2
+              className={`h-3.5 w-3.5 ${
+                playbackStatus === 'playing' ? 'text-fuchsia-400 animate-pulse' : ''
+              }`}
+            />
+            <span className="text-[11px] font-mono text-zinc-300">
+              {recordingStatus === 'recording'
+                ? `Listening (${speechLocale})`
+                : playbackStatus === 'playing'
+                  ? 'Speaking Active'
+                  : playbackStatus === 'paused'
+                    ? 'Speech Paused'
+                    : `Connected (${speechLocale})`}
+            </span>
           </div>
         </div>
       </div>
