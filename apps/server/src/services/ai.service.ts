@@ -76,7 +76,7 @@ export function getAIStatus(): ServiceReadiness & {
     return {
       configured: false,
       status: 'unconfigured',
-      details: `Active provider "${active.name}" (${active.defaultModel}) is awaiting an API key in backend .env. RAG retrieval & safeguards are active.`,
+      details: `Active provider "${active.name}" (${active.defaultModel}) is awaiting an API key in backend .env. RAG retrieval, memory & safeguards are active.`,
       activeProvider: active.name,
       activeModel: active.defaultModel,
       providers,
@@ -86,17 +86,45 @@ export function getAIStatus(): ServiceReadiness & {
   return {
     configured: true,
     status: 'ready',
-    details: `Provider "${active.name}" (${active.defaultModel}) active with RAG grounding.`,
+    details: `Provider "${active.name}" (${active.defaultModel}) active with RAG grounding & streaming.`,
     activeProvider: active.name,
     activeModel: active.defaultModel,
     providers,
   };
 }
 
+function recordSuccess(result: AIGenerateResult) {
+  tokenTelemetry.successfulRequests += 1;
+  tokenTelemetry.lastLatencyMs = result.latencyMs;
+  if (result.usage) {
+    tokenTelemetry.totalPromptTokens += result.usage.promptTokens ?? 0;
+    tokenTelemetry.totalCompletionTokens += result.usage.completionTokens ?? 0;
+    tokenTelemetry.totalTokens += result.usage.totalTokens ?? 0;
+  }
+}
+
+function mapProviderError(err: unknown, diagnosticContext?: unknown): AppError {
+  tokenTelemetry.failedRequests += 1;
+
+  if (err instanceof AIProviderNotConfiguredError) {
+    return new AppError(err.message, 503, 'AI_NOT_CONFIGURED', diagnosticContext);
+  }
+  if (err instanceof AIProviderRequestError) {
+    return new AppError(err.message, err.statusCode, err.code, diagnosticContext);
+  }
+  return new AppError(
+    err instanceof Error ? err.message : 'LLM inference failed.',
+    502,
+    'AI_INFERENCE_FAILED',
+    diagnosticContext
+  );
+}
+
 export async function runLLMInference(params: {
   messages: AIMessage[];
   mode: PersonalityMode;
   language: SupportedLanguage;
+  signal?: AbortSignal;
   diagnosticContext?: unknown;
 }): Promise<AIGenerateResult> {
   const active = registry.getActive();
@@ -113,45 +141,66 @@ export async function runLLMInference(params: {
       maxTokens: env.AI_MAX_TOKENS,
       timeoutMs: env.AI_TIMEOUT_MS,
       maxRetries: env.AI_MAX_RETRIES,
+      signal: params.signal,
       mode: params.mode,
       language: params.language,
     });
-
-    tokenTelemetry.successfulRequests += 1;
-    tokenTelemetry.lastLatencyMs = result.latencyMs;
-    if (result.usage) {
-      tokenTelemetry.totalPromptTokens += result.usage.promptTokens ?? 0;
-      tokenTelemetry.totalCompletionTokens += result.usage.completionTokens ?? 0;
-      tokenTelemetry.totalTokens += result.usage.totalTokens ?? 0;
-    }
-
+    recordSuccess(result);
     return result;
   } catch (err) {
-    tokenTelemetry.failedRequests += 1;
+    throw mapProviderError(err, params.diagnosticContext);
+  }
+}
 
-    if (err instanceof AIProviderNotConfiguredError) {
-      throw new AppError(
-        err.message,
-        503,
-        'AI_NOT_CONFIGURED',
-        params.diagnosticContext
-      );
+export async function runLLMInferenceStream(
+  params: {
+    messages: AIMessage[];
+    mode: PersonalityMode;
+    language: SupportedLanguage;
+    signal?: AbortSignal;
+    diagnosticContext?: unknown;
+  },
+  onDelta: (chunk: string) => void
+): Promise<AIGenerateResult> {
+  const active = registry.getActive();
+  if (!active) {
+    throw new AppError('No AI provider registered on server.', 503, 'AI_PROVIDER_MISSING');
+  }
+
+  tokenTelemetry.totalRequests += 1;
+
+  try {
+    const result = active.generateTextStream
+      ? await active.generateTextStream(
+          {
+            messages: params.messages,
+            temperature: env.AI_TEMPERATURE,
+            maxTokens: env.AI_MAX_TOKENS,
+            timeoutMs: env.AI_TIMEOUT_MS,
+            maxRetries: env.AI_MAX_RETRIES,
+            signal: params.signal,
+            mode: params.mode,
+            language: params.language,
+          },
+          onDelta
+        )
+      : await active.generateText({
+          messages: params.messages,
+          temperature: env.AI_TEMPERATURE,
+          maxTokens: env.AI_MAX_TOKENS,
+          timeoutMs: env.AI_TIMEOUT_MS,
+          maxRetries: env.AI_MAX_RETRIES,
+          signal: params.signal,
+          mode: params.mode,
+          language: params.language,
+        });
+
+    if (!active.generateTextStream && result.content) {
+      onDelta(result.content);
     }
-
-    if (err instanceof AIProviderRequestError) {
-      throw new AppError(
-        err.message,
-        err.statusCode,
-        err.code,
-        params.diagnosticContext
-      );
-    }
-
-    throw new AppError(
-      err instanceof Error ? err.message : 'LLM inference failed.',
-      502,
-      'AI_INFERENCE_FAILED',
-      params.diagnosticContext
-    );
+    recordSuccess(result);
+    return result;
+  } catch (err) {
+    throw mapProviderError(err, params.diagnosticContext);
   }
 }

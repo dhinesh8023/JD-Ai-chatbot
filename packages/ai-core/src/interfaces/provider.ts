@@ -12,6 +12,7 @@ export interface AIGenerateOptions {
   maxTokens?: number;
   timeoutMs?: number;
   maxRetries?: number;
+  signal?: AbortSignal;
   mode?: PersonalityMode;
   language?: SupportedLanguage;
 }
@@ -41,6 +42,10 @@ export interface AIProvider {
   isConfigured(): boolean;
   getStatus(): AIProviderStatus;
   generateText(options: AIGenerateOptions): Promise<AIGenerateResult>;
+  generateTextStream?(
+    options: AIGenerateOptions,
+    onDelta: (chunk: string) => void
+  ): Promise<AIGenerateResult>;
 }
 
 export class AIProviderNotConfiguredError extends Error {

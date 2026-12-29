@@ -2,12 +2,20 @@ import { useState, type FormEvent } from 'react';
 import {
   BookOpen,
   Bot,
+  BrainCircuit,
+  Check,
+  Copy,
   Globe,
   Mic,
   Plus,
+  RefreshCw,
+  RotateCcw,
   Send,
   ShieldAlert,
   Sparkles,
+  Square,
+  ThumbsDown,
+  ThumbsUp,
   Trash2,
   User,
 } from 'lucide-react';
@@ -16,6 +24,7 @@ import {
   SUPPORTED_LANGUAGES,
   type ChatMessage,
   type ChatStatusResponse,
+  type MessageFeedback,
   type PersonalityMode,
   type RagDiagnostics,
   type SupportedLanguage,
@@ -25,7 +34,6 @@ import {
   Button,
   Card,
   ErrorBanner,
-  LoadingSpinner,
   StatusPill,
 } from '@jd-ai/ui';
 
@@ -33,14 +41,24 @@ export interface ChatWorkspaceProps {
   messages: ChatMessage[];
   mode: PersonalityMode;
   language: SupportedLanguage;
+  activeTopic?: string | null;
+  conversationSummary?: string | null;
+  memoryEnabled?: boolean;
   isSending: boolean;
   error: string | null;
+  lastFailedPrompt: string | null;
   lastRagPreview: RagDiagnostics | null;
+  lastPreLlmFollowUps: string[];
   chatStatus: ChatStatusResponse | null;
   statusLoading: boolean;
   onModeChange: (mode: PersonalityMode) => void;
   onLanguageChange: (language: SupportedLanguage) => void;
+  onToggleMemory: () => void;
   onSendMessage: (text: string) => Promise<void>;
+  onStopGeneration: () => void;
+  onRetryLast: () => Promise<void>;
+  onRegenerate: (assistantMessageId?: string) => Promise<void>;
+  onFeedback: (messageId: string, feedback: MessageFeedback) => void;
   onNewChat: () => void;
   onClearConversation: () => void;
   onDismissError: () => void;
@@ -70,19 +88,30 @@ export function ChatWorkspace({
   messages,
   mode,
   language,
+  activeTopic,
+  conversationSummary,
+  memoryEnabled = true,
   isSending,
   error,
+  lastFailedPrompt,
   lastRagPreview,
+  lastPreLlmFollowUps,
   chatStatus,
   statusLoading,
   onModeChange,
   onLanguageChange,
+  onToggleMemory,
   onSendMessage,
+  onStopGeneration,
+  onRetryLast,
+  onRegenerate,
+  onFeedback,
   onNewChat,
   onClearConversation,
   onDismissError,
 }: ChatWorkspaceProps) {
   const [draft, setDraft] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -92,10 +121,24 @@ export function ChatWorkspace({
     await onSendMessage(text);
   };
 
+  const handleCopy = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+    } catch {
+      // clipboard unavailable
+    }
+  };
+
+  const lastAssistant = [...messages]
+    .reverse()
+    .find((m) => m.role === 'assistant');
+
   return (
     <Card
       glow
-      className="flex flex-col h-full min-h-[520px] sm:min-h-[580px] p-3 sm:p-5 min-w-0"
+      className="flex flex-col h-full min-h-[540px] sm:min-h-[600px] p-3 sm:p-5 min-w-0"
     >
       {/* Top Toolbar */}
       <div className="flex flex-col gap-3 pb-3.5 sm:pb-4 border-b border-white/10">
@@ -109,7 +152,7 @@ export function ChatWorkspace({
                 <h2 className="font-display text-sm sm:text-base font-semibold text-white truncate">
                   JD-AI Assistant
                 </h2>
-                <Badge tone="purple">RAG Active</Badge>
+                <Badge tone="purple">Context &amp; Memory</Badge>
               </div>
               <p className="text-[11px] sm:text-xs text-zinc-400 truncate">
                 Digital Twin of Dhinesh Jayavel
@@ -119,13 +162,13 @@ export function ChatWorkspace({
 
           <div className="flex flex-wrap items-center gap-2">
             {statusLoading ? (
-              <LoadingSpinner size="sm" label="Checking API..." />
+              <StatusPill label="Checking API..." state="idle" />
             ) : (
               <StatusPill
                 label={
                   chatStatus?.ready
                     ? `AI Ready (${chatStatus.activeProvider})`
-                    : 'RAG Ready • Set LLM Key'
+                    : 'RAG + Memory Ready • Set LLM Key'
                 }
                 state={chatStatus?.ready ? 'ready' : 'warning'}
               />
@@ -159,8 +202,8 @@ export function ChatWorkspace({
           </div>
         </div>
 
-        {/* Personality Mode & Language Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+        {/* Personality Mode, Language & Memory Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div
             className="flex flex-wrap items-center gap-1.5"
             role="group"
@@ -183,27 +226,55 @@ export function ChatWorkspace({
             ))}
           </div>
 
-          <label className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-zinc-300">
-            <Globe className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-            <span className="sr-only">Language selector</span>
-            <select
-              aria-label="Language selector"
-              value={language}
-              onChange={(e) => onLanguageChange(e.target.value as SupportedLanguage)}
-              className="bg-transparent text-xs text-zinc-100 focus:outline-none cursor-pointer"
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onToggleMemory}
+              title="Toggle short-term conversation context memory"
+              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                memoryEnabled
+                  ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                  : 'border-white/10 bg-white/[0.03] text-zinc-400'
+              }`}
             >
-              {SUPPORTED_LANGUAGES.map((lang) => (
-                <option
-                  key={lang.id}
-                  value={lang.id}
-                  className="bg-[#111119] text-zinc-100"
-                >
-                  {lang.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              <BrainCircuit className="h-3.5 w-3.5 shrink-0" />
+              <span>Memory {memoryEnabled ? 'On' : 'Off'}</span>
+            </button>
+
+            <label className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-zinc-300">
+              <Globe className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+              <span className="sr-only">Language selector</span>
+              <select
+                aria-label="Language selector"
+                value={language}
+                onChange={(e) => onLanguageChange(e.target.value as SupportedLanguage)}
+                className="bg-transparent text-xs text-zinc-100 focus:outline-none cursor-pointer"
+              >
+                {SUPPORTED_LANGUAGES.map((lang) => (
+                  <option
+                    key={lang.id}
+                    value={lang.id}
+                    className="bg-[#111119] text-zinc-100"
+                  >
+                    {lang.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
+
+        {/* Active Topic & Rolling Summary Strip */}
+        {(activeTopic || conversationSummary) && memoryEnabled ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-violet-500/20 bg-violet-950/20 px-3 py-1.5 text-[11px] text-zinc-300">
+            {activeTopic ? (
+              <Badge tone="gold">Topic: {activeTopic}</Badge>
+            ) : null}
+            {conversationSummary ? (
+              <span className="truncate text-zinc-400">{conversationSummary}</span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {/* Chat Message Area / Welcome Screen */}
@@ -226,7 +297,7 @@ export function ChatWorkspace({
               </div>
 
               <div className="pt-1 flex flex-wrap items-center justify-center gap-1.5">
-                <Badge tone="gold">Verified RAG Grounding</Badge>
+                <Badge tone="gold">Multi-Turn Memory &amp; Streaming</Badge>
                 <Badge tone="magenta">English • Tamil • Thanglish • Hindi</Badge>
               </div>
             </div>
@@ -255,6 +326,7 @@ export function ChatWorkspace({
         ) : (
           messages.map((msg) => {
             const isUser = msg.role === 'user';
+            const isLatestAssistant = lastAssistant?.id === msg.id;
             return (
               <div
                 key={msg.id}
@@ -310,19 +382,100 @@ export function ChatWorkspace({
                     </div>
                   ) : null}
 
-                  <div
-                    className={`flex flex-wrap items-center gap-2 text-[10px] ${
-                      isUser ? 'text-fuchsia-100/75 justify-end' : 'text-zinc-500'
-                    }`}
-                  >
-                    <span>{formatTime(msg.createdAt)}</span>
-                    {!isUser && msg.model ? (
-                      <span className="font-mono">{msg.model}</span>
-                    ) : null}
-                    {!isUser && msg.usage?.totalTokens ? (
-                      <span className="font-mono">{msg.usage.totalTokens} tok</span>
-                    ) : null}
-                  </div>
+                  {/* Assistant Controls: Copy, Feedback, Regenerate */}
+                  {!isUser ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/10">
+                      <div className="flex items-center gap-1.5 text-[10px] text-zinc-500">
+                        <span>{formatTime(msg.createdAt)}</span>
+                        {msg.effectiveMode ? (
+                          <span className="capitalize">• {msg.effectiveMode}</span>
+                        ) : null}
+                        {msg.usage?.totalTokens ? (
+                          <span className="font-mono">• {msg.usage.totalTokens} tok</span>
+                        ) : null}
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleCopy(msg.id, msg.content)}
+                          title="Copy response"
+                          className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white transition"
+                        >
+                          {copiedId === msg.id ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-400" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onFeedback(msg.id, 'up')}
+                          title="Helpful response"
+                          className={`rounded-lg p-1.5 transition ${
+                            msg.feedback === 'up'
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'text-zinc-400 hover:bg-white/10 hover:text-white'
+                          }`}
+                        >
+                          <ThumbsUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onFeedback(msg.id, 'down')}
+                          title="Needs improvement"
+                          className={`rounded-lg p-1.5 transition ${
+                            msg.feedback === 'down'
+                              ? 'bg-rose-500/20 text-rose-300'
+                              : 'text-zinc-400 hover:bg-white/10 hover:text-white'
+                          }`}
+                        >
+                          <ThumbsDown className="h-3.5 w-3.5" />
+                        </button>
+                        {isLatestAssistant ? (
+                          <button
+                            type="button"
+                            disabled={isSending}
+                            onClick={() => void onRegenerate(msg.id)}
+                            title="Regenerate response"
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10 hover:text-white transition disabled:opacity-50"
+                          >
+                            <RefreshCw className="h-3 w-3" />
+                            <span>Regenerate</span>
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-[10px] text-fuchsia-100/75 text-right">
+                      {formatTime(msg.createdAt)}
+                    </p>
+                  )}
+
+                  {/* Suggested Follow-up Questions */}
+                  {!isUser &&
+                  isLatestAssistant &&
+                  msg.followUpSuggestions &&
+                  msg.followUpSuggestions.length > 0 ? (
+                    <div className="pt-2 space-y-1.5">
+                      <p className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+                        Suggested Follow-ups
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {msg.followUpSuggestions.map((q) => (
+                          <button
+                            key={q}
+                            type="button"
+                            disabled={isSending}
+                            onClick={() => void onSendMessage(q)}
+                            className="rounded-lg border border-fuchsia-500/30 bg-fuchsia-500/10 px-2.5 py-1 text-left text-[11px] text-fuchsia-200 hover:bg-fuchsia-500/20 transition"
+                          >
+                            {q}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
 
                 {isUser ? (
@@ -335,26 +488,46 @@ export function ChatWorkspace({
           })
         )}
 
+        {/* Typing Indicator */}
         {isSending ? (
-          <div className="flex items-center gap-2.5 pl-1 text-zinc-400">
-            <LoadingSpinner
-              size="sm"
-              label="Running 12-step RAG & LLM pipeline..."
-            />
+          <div className="flex items-center gap-3 pl-1">
+            <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-600/20 border border-violet-500/30 text-fuchsia-300">
+              <Bot className="h-3.5 w-3.5" />
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs text-zinc-300">
+              <span className="flex gap-1" aria-hidden="true">
+                <span className="h-1.5 w-1.5 rounded-full bg-fuchsia-400 animate-bounce [animation-delay:-0.3s]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-violet-400 animate-bounce [animation-delay:-0.15s]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-bounce" />
+              </span>
+              <span>JD-AI is thinking &amp; retrieving context...</span>
+            </div>
           </div>
         ) : null}
       </div>
 
-      {/* Honest Backend Notice + Live RAG Diagnostic Preview when LLM Key Unset */}
+      {/* Honest Error / Retry + Pre-LLM RAG Diagnostic Card */}
       {error ? (
         <div className="mb-3 space-y-2.5">
           <ErrorBanner
             title="Backend Response"
             message={error}
             action={
-              <Button variant="ghost" size="sm" onClick={onDismissError}>
-                Dismiss
-              </Button>
+              <div className="flex items-center gap-1.5">
+                {lastFailedPrompt ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void onRetryLast()}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Retry
+                  </Button>
+                ) : null}
+                <Button variant="ghost" size="sm" onClick={onDismissError}>
+                  Dismiss
+                </Button>
+              </div>
             }
           />
 
@@ -362,24 +535,22 @@ export function ChatWorkspace({
             <div className="rounded-xl border border-violet-500/30 bg-violet-950/20 p-3 text-xs space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-violet-200">
-                  Phase 3 RAG Pipeline Diagnostic (Pre-LLM)
+                  Phase 4 Context &amp; RAG Diagnostic (Pre-LLM)
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   <Badge tone="purple">lang: {lastRagPreview.detectedLanguage}</Badge>
                   <Badge tone="gold">intent: {lastRagPreview.intent}</Badge>
-                  <Badge
-                    tone={
-                      lastRagPreview.groundingStatus === 'grounded'
-                        ? 'emerald'
-                        : lastRagPreview.groundingStatus === 'conflict_detected'
-                          ? 'rose'
-                          : 'neutral'
-                    }
-                  >
-                    {lastRagPreview.groundingStatus}
-                  </Badge>
+                  {lastRagPreview.activeTopic ? (
+                    <Badge tone="magenta">topic: {lastRagPreview.activeTopic}</Badge>
+                  ) : null}
                 </div>
               </div>
+
+              {lastRagPreview.resolvedQuery ? (
+                <p className="text-[11px] text-zinc-400 break-words">
+                  Resolved query: <span className="text-zinc-200">{lastRagPreview.resolvedQuery}</span>
+                </p>
+              ) : null}
 
               <p className="text-[11px] text-zinc-300">
                 Retrieved <strong>{lastRagPreview.retrievedCount}</strong> verified public chunk(s).{' '}
@@ -396,18 +567,17 @@ export function ChatWorkspace({
                 ) : null}
               </p>
 
-              {lastRagPreview.sources.length > 0 ? (
-                <div className="space-y-1">
-                  {lastRagPreview.sources.map((src) => (
-                    <div
-                      key={src.id}
-                      className="rounded-lg bg-black/35 border border-white/10 px-2.5 py-1.5 text-[11px] text-zinc-300"
+              {lastPreLlmFollowUps.length > 0 ? (
+                <div className="pt-1 flex flex-wrap gap-1.5">
+                  {lastPreLlmFollowUps.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => void onSendMessage(q)}
+                      className="rounded-lg border border-fuchsia-500/30 bg-fuchsia-500/10 px-2.5 py-1 text-left text-[11px] text-fuchsia-200 hover:bg-fuchsia-500/20 transition"
                     >
-                      <span className="font-medium text-white">
-                        [{src.id}] {src.title}
-                      </span>{' '}
-                      <span className="text-zinc-400">({src.category})</span>
-                    </div>
+                      {q}
+                    </button>
                   ))}
                 </div>
               ) : null}
@@ -435,19 +605,32 @@ export function ChatWorkspace({
           type="text"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Ask JD-AI about Dhinesh..."
+          placeholder="Ask follow-ups or anything about Dhinesh..."
           className="min-w-0 flex-1 bg-transparent px-2 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none"
         />
 
-        <Button
-          type="submit"
-          size="sm"
-          disabled={isSending || !draft.trim()}
-          className="min-h-[36px] shrink-0"
-        >
-          <Send className="h-3.5 w-3.5" />
-          <span className="hidden xs:inline sm:inline">Send</span>
-        </Button>
+        {isSending ? (
+          <Button
+            type="button"
+            variant="danger"
+            size="sm"
+            onClick={onStopGeneration}
+            className="min-h-[36px] shrink-0"
+          >
+            <Square className="h-3.5 w-3.5" />
+            <span>Stop</span>
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            size="sm"
+            disabled={!draft.trim()}
+            className="min-h-[36px] shrink-0"
+          >
+            <Send className="h-3.5 w-3.5" />
+            <span className="hidden xs:inline sm:inline">Send</span>
+          </Button>
+        )}
       </form>
     </Card>
   );

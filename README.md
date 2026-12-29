@@ -108,10 +108,11 @@ npm run build
 # 2. Typecheck all workspaces
 npm run typecheck
 
-# 3. Start backend and run automated tests (Health, Phase 2 Knowledge, Phase 3 RAG & LLM)
+# 3. Start backend and run automated tests (Health, Knowledge, RAG, Memory & Streaming)
 npm run test:health
 npm run test:knowledge
 npm run test:rag
+npm run test:memory
 ```
 
 ---
@@ -138,8 +139,14 @@ npm run test:rag
 - **Frontend Source Attribution & Mobile Responsiveness**: AI message bubbles display verified sources + retrieval disclaimer; unconfigured LLM states display live Phase 3 RAG diagnostics without faking answers; responsive across `320px`–`1920px+` (`ChatWorkspace` prioritized above `AvatarStage` on `< 1280px`).
 - **AI Evaluation Suite**: `scripts/test-rag-phase3.mjs` tests known info, unknown info, conflicting CGPA, outdated & private blocking, follow-up questions, retry recovery, 401/504 errors, and token telemetry.
 
+### Completed in Phase 4
+- **Conversation Management**: New chat, persistent history, auto titles, inline rename, conversation search, clear conversation, delete, and message timestamps with per-session isolation.
+- **Context Awareness & Memory Architecture**: Active topic tracking, pronoun/anaphora resolution (`"that project"`, `"which technologies did he use?"`), topic-shift detection, rolling conversation summaries, and opt-in visitor long-term preferences (`PreferencesPage.tsx` + `visitor_memory_profiles`) strictly isolated from Dhinesh's verified knowledge base.
+- **Chat Experience & Streaming**: SSE streaming (`POST /api/chat/stream`), typing indicator, Stop generation, Copy response, Thumbs Up/Down feedback, Regenerate (`POST /api/chat/regenerate`), Retry failed requests, and dynamic suggested follow-up questions.
+- **Supabase Migration**: `0004_conversation_memory_and_feedback.sql`.
+
 ### Pending (Upcoming Phases)
-- **Phase 4**: Advanced multilingual intelligence & memory summarization
+- **Phase 5**: Interactive 3D `.glb` & Real-Photo Avatar integration
 - **Phase 4**: Multilingual (English / Tamil / Thanglish / Hindi) & personality intelligence
 - **Phase 5–6**: Three.js 3D `.glb` + Real-Photo avatar rendering & Voice STT/TTS lip-sync
 - **Phase 7–8**: Separate Private Admin Dashboard (`apps/admin`) & Embeddable Widget (`apps/widget`)

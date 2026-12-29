@@ -6,6 +6,8 @@ export type PersonalityMode = 'auto' | 'personal' | 'professional';
 
 export type SupportedLanguage = 'auto' | 'en' | 'ta' | 'thanglish' | 'hi';
 
+export type MessageFeedback = 'up' | 'down';
+
 export type QuestionIntent =
   | 'identity_intro'
   | 'technical_skills'
@@ -36,6 +38,9 @@ export interface SourceAttribution {
 export interface RagDiagnostics {
   detectedLanguage: Exclude<SupportedLanguage, 'auto'>;
   intent: QuestionIntent;
+  activeTopic?: string | null;
+  topicShifted?: boolean;
+  resolvedQuery?: string;
   targetCategories: KnowledgeCategory[];
   retrievedCount: number;
   blockedSummary: {
@@ -66,6 +71,9 @@ export interface ChatMessage {
   intent?: QuestionIntent;
   sources?: SourceAttribution[];
   ragDiagnostics?: RagDiagnostics;
+  followUpSuggestions?: string[];
+  feedback?: MessageFeedback | null;
+  regeneratedFromId?: string | null;
   usage?: TokenUsageStats;
   model?: string;
   provider?: string;
@@ -77,6 +85,10 @@ export interface Conversation {
   title: string;
   personalityMode: PersonalityMode;
   language: SupportedLanguage;
+  summary?: string | null;
+  activeTopic?: string | null;
+  visitorSessionId?: string | null;
+  memoryEnabled?: boolean;
   messageCount: number;
   createdAt: string;
   updatedAt: string;
@@ -85,6 +97,16 @@ export interface Conversation {
 export interface ConversationDetail {
   conversation: Conversation;
   messages: ChatMessage[];
+}
+
+export interface VisitorMemoryProfile {
+  sessionId: string;
+  preferredMode: PersonalityMode;
+  preferredLanguage: SupportedLanguage;
+  allowLongTermMemory: boolean;
+  rememberedTopics: string[];
+  notes: string[];
+  updatedAt: string;
 }
 
 export interface ChatRequest {
@@ -97,14 +119,42 @@ export interface ChatRequest {
 
 export interface ChatResponse {
   conversationId: string;
+  conversation: Conversation;
   message: ChatMessage;
   detectedLanguage: Exclude<SupportedLanguage, 'auto'>;
   effectiveMode: Exclude<PersonalityMode, 'auto'>;
   intent: QuestionIntent;
   sources: SourceAttribution[];
+  followUpSuggestions: string[];
   ragDiagnostics: RagDiagnostics;
   usage?: TokenUsageStats;
 }
+
+export type ChatStreamEvent =
+  | {
+      type: 'meta';
+      conversationId: string;
+      detectedLanguage: Exclude<SupportedLanguage, 'auto'>;
+      effectiveMode: Exclude<PersonalityMode, 'auto'>;
+      intent: QuestionIntent;
+      sources: SourceAttribution[];
+      ragDiagnostics: RagDiagnostics;
+    }
+  | {
+      type: 'delta';
+      text: string;
+    }
+  | {
+      type: 'done';
+      response: ChatResponse;
+    }
+  | {
+      type: 'error';
+      code: string;
+      statusCode: number;
+      message: string;
+      details?: unknown;
+    };
 
 export interface ChatStatusResponse {
   ready: boolean;
@@ -112,6 +162,7 @@ export interface ChatStatusResponse {
   activeProvider: string | null;
   activeModel: string | null;
   ragEnabled: boolean;
+  streamingSupported: boolean;
   storageBackend: 'supabase-pgvector' | 'local-fallback';
   embeddingProvider: string;
   tokenTelemetry: {

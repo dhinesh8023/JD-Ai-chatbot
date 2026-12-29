@@ -2,10 +2,13 @@ import { useState, type ReactNode } from 'react';
 import {
   Activity,
   Bot,
+  Check,
+  Edit3,
   Menu,
   MessageSquare,
   MessageSquareCode,
   Plus,
+  Search,
   Settings,
   Sparkles,
   Trash2,
@@ -22,9 +25,13 @@ export interface AppShellProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   threads: ConversationThread[];
+  allThreadCount: number;
   activeThreadId: string;
+  conversationSearch: string;
+  onConversationSearchChange: (value: string) => void;
   onNewChat: () => void;
   onSelectThread: (threadId: string) => void;
+  onRenameThread: (threadId: string, title: string) => Promise<void>;
   onDeleteThread: (threadId: string) => void;
   children: ReactNode;
 }
@@ -33,20 +40,26 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof Bot; badge?: st
   { id: 'workspace', label: 'AI Twin Workspace', icon: MessageSquareCode },
   { id: 'identity', label: 'Knowledge Base', icon: UserCircle2, badge: 'Phase 2' },
   { id: 'dashboard', label: 'System Dashboard', icon: Activity },
-  { id: 'settings', label: 'Preferences', icon: Settings, badge: 'Phase 2+' },
+  { id: 'settings', label: 'Preferences', icon: Settings, badge: 'Phase 4' },
 ];
 
 export function AppShell({
   activeTab,
   onSelectTab,
   threads,
+  allThreadCount,
   activeThreadId,
+  conversationSearch,
+  onConversationSearchChange,
   onNewChat,
   onSelectThread,
+  onRenameThread,
   onDeleteThread,
   children,
 }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [editingThreadId, setEditingThreadId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
 
   const handleNavClick = (id: NavTab) => {
     onSelectTab(id);
@@ -65,6 +78,18 @@ export function AppShell({
     setMobileOpen(false);
   };
 
+  const startRename = (thread: ConversationThread) => {
+    setEditingThreadId(thread.id);
+    setRenameDraft(thread.title);
+  };
+
+  const submitRename = async (threadId: string) => {
+    if (renameDraft.trim()) {
+      await onRenameThread(threadId, renameDraft);
+    }
+    setEditingThreadId(null);
+  };
+
   return (
     <div className="min-h-[100dvh] flex flex-col lg:flex-row overflow-x-hidden">
       {/* Mobile Top Bar */}
@@ -77,11 +102,17 @@ export function AppShell({
             <span className="font-display text-sm font-bold tracking-wide text-white">
               {JD_AI_BRAND.name}
             </span>
-            <span className="ml-1.5 text-[10px] text-amber-300 font-medium">P3</span>
+            <span className="ml-1.5 text-[10px] text-amber-300 font-medium">P4</span>
           </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <Button type="button" variant="secondary" size="sm" onClick={handleNewChat} className="min-h-[36px] px-2.5">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={handleNewChat}
+            className="min-h-[36px] px-2.5"
+          >
             <Plus className="h-3.5 w-3.5" />
             <span>New</span>
           </Button>
@@ -116,7 +147,7 @@ export function AppShell({
                   <p className="text-[11px] text-zinc-400">{JD_AI_BRAND.ownerName}</p>
                 </div>
               </div>
-              <Badge tone="gold">v0.1</Badge>
+              <Badge tone="gold">v0.4</Badge>
             </div>
 
             <p className="mt-3 text-xs text-zinc-400 leading-relaxed">
@@ -160,50 +191,118 @@ export function AppShell({
             })}
           </nav>
 
-          {/* Conversation Sidebar */}
-          <div className="pt-3 border-t border-white/10">
-            <div className="flex items-center justify-between mb-2">
+          {/* Conversation Sidebar + Search + Rename */}
+          <div className="pt-3 border-t border-white/10 space-y-2.5">
+            <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                 Conversations
               </span>
               <span className="text-[11px] font-mono text-zinc-500">
-                {threads.length}
+                {threads.length}/{allThreadCount}
               </span>
             </div>
 
-            <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
-              {threads.map((thread) => {
-                const isSelected = thread.id === activeThreadId && activeTab === 'workspace';
-                return (
-                  <div
-                    key={thread.id}
-                    className={`group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs transition ${
-                      isSelected
-                        ? 'bg-white/10 text-white border border-white/15'
-                        : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200 border border-transparent'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => handleSelectThread(thread.id)}
-                      className="flex flex-1 items-center gap-2 text-left truncate"
+            <div className="relative">
+              <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={conversationSearch}
+                onChange={(e) => onConversationSearchChange(e.target.value)}
+                placeholder="Search conversations..."
+                aria-label="Search conversations"
+                className="w-full rounded-xl border border-white/10 bg-black/40 pl-8 pr-2.5 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:border-fuchsia-500/50 focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1 max-h-52 overflow-y-auto pr-1">
+              {threads.length === 0 ? (
+                <p className="px-2 py-2 text-[11px] text-zinc-500">
+                  No matching conversations.
+                </p>
+              ) : (
+                threads.map((thread) => {
+                  const isSelected =
+                    thread.id === activeThreadId && activeTab === 'workspace';
+                  const isEditing = editingThreadId === thread.id;
+
+                  return (
+                    <div
+                      key={thread.id}
+                      className={`group flex items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-xs transition ${
+                        isSelected
+                          ? 'bg-white/10 text-white border border-white/15'
+                          : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200 border border-transparent'
+                      }`}
                     >
-                      <MessageSquare className="h-3.5 w-3.5 shrink-0 text-violet-400" />
-                      <span className="truncate">{thread.title}</span>
-                    </button>
-                    {threads.length > 1 || thread.messages.length > 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => onDeleteThread(thread.id)}
-                        aria-label={`Delete conversation ${thread.title}`}
-                        className="opacity-70 hover:opacity-100 text-zinc-500 hover:text-rose-400 p-0.5 transition"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    ) : null}
-                  </div>
-                );
-              })}
+                      {isEditing ? (
+                        <div className="flex flex-1 items-center gap-1 min-w-0">
+                          <input
+                            type="text"
+                            value={renameDraft}
+                            onChange={(e) => setRenameDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') void submitRename(thread.id);
+                              if (e.key === 'Escape') setEditingThreadId(null);
+                            }}
+                            aria-label="Rename conversation input"
+                            className="min-w-0 flex-1 rounded-lg border border-fuchsia-500/40 bg-black/60 px-2 py-1 text-xs text-white focus:outline-none"
+                            autoFocus
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void submitRename(thread.id)}
+                            aria-label="Save conversation name"
+                            className="text-emerald-400 hover:text-emerald-300 p-0.5"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingThreadId(null)}
+                            aria-label="Cancel rename"
+                            className="text-zinc-400 hover:text-white p-0.5"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectThread(thread.id)}
+                            className="flex flex-1 items-center gap-2 text-left min-w-0"
+                          >
+                            <MessageSquare className="h-3.5 w-3.5 shrink-0 text-violet-400" />
+                            <span className="truncate">{thread.title}</span>
+                          </button>
+                          <div className="flex items-center gap-0.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => startRename(thread)}
+                              aria-label={`Rename conversation ${thread.title}`}
+                              title="Rename"
+                              className="opacity-70 hover:opacity-100 text-zinc-500 hover:text-amber-300 p-0.5 transition"
+                            >
+                              <Edit3 className="h-3 w-3" />
+                            </button>
+                            {allThreadCount > 1 || thread.messages.length > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => onDeleteThread(thread.id)}
+                                aria-label={`Delete conversation ${thread.title}`}
+                                title="Delete"
+                                className="opacity-70 hover:opacity-100 text-zinc-500 hover:text-rose-400 p-0.5 transition"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            ) : null}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
         </div>
@@ -215,7 +314,7 @@ export function AppShell({
           </div>
           <div className="flex items-center justify-between">
             <span className="text-zinc-400">Current Stage</span>
-            <span className="font-medium text-amber-300">Phase 3</span>
+            <span className="font-medium text-amber-300">Phase 4</span>
           </div>
         </div>
       </aside>

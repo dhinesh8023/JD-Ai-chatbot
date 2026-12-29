@@ -4,7 +4,7 @@ import { useAvatarModule } from './modules/avatar/useAvatarModule';
 import { useChatModule } from './modules/chat/useChatModule';
 import { DashboardPage } from './pages/DashboardPage';
 import { KnowledgePage } from './pages/KnowledgePage';
-import { ModuleFoundationPage } from './pages/ModuleFoundationPage';
+import { PreferencesPage } from './pages/PreferencesPage';
 import { WorkspacePage } from './pages/WorkspacePage';
 
 export function App() {
@@ -19,23 +19,39 @@ export function App() {
   } = useAvatarModule();
 
   const {
+    sessionId,
     threads,
+    allThreadCount,
+    activeThread,
     activeThreadId,
     messages,
     mode,
     language,
+    conversationSearch,
+    setConversationSearch,
     isSending,
     error,
+    lastFailedPrompt,
     lastRagPreview,
+    lastPreLlmFollowUps,
     chatStatus,
     statusLoading,
+    visitorMemory,
     setMode,
     setLanguage,
+    toggleConversationMemory,
     createNewChat,
     selectThread,
+    renameThread,
     deleteThread,
     sendMessage,
+    stopGeneration,
+    retryLastMessage,
+    regenerateResponse,
+    submitMessageFeedback,
     clearConversation,
+    updateVisitorMemoryPreferences,
+    clearVisitorMemory,
     dismissError,
   } = useChatModule({
     onAvatarStateChange: setAnimationState,
@@ -46,9 +62,13 @@ export function App() {
       activeTab={activeTab}
       onSelectTab={setActiveTab}
       threads={threads}
+      allThreadCount={allThreadCount}
       activeThreadId={activeThreadId}
+      conversationSearch={conversationSearch}
+      onConversationSearchChange={setConversationSearch}
       onNewChat={createNewChat}
-      onSelectThread={selectThread}
+      onSelectThread={(id) => void selectThread(id)}
+      onRenameThread={renameThread}
       onDeleteThread={deleteThread}
     >
       {activeTab === 'workspace' ? (
@@ -61,16 +81,26 @@ export function App() {
           messages={messages}
           mode={mode}
           language={language}
+          activeTopic={activeThread.activeTopic}
+          conversationSummary={activeThread.summary}
+          memoryEnabled={activeThread.memoryEnabled}
           isSending={isSending}
           error={error}
+          lastFailedPrompt={lastFailedPrompt}
           lastRagPreview={lastRagPreview}
+          lastPreLlmFollowUps={lastPreLlmFollowUps}
           chatStatus={chatStatus}
           statusLoading={statusLoading}
           onModeChange={setMode}
           onLanguageChange={setLanguage}
+          onToggleMemory={() => void toggleConversationMemory()}
           onSendMessage={sendMessage}
+          onStopGeneration={stopGeneration}
+          onRetryLast={retryLastMessage}
+          onRegenerate={regenerateResponse}
+          onFeedback={(msgId, fb) => void submitMessageFeedback(msgId, fb)}
           onNewChat={createNewChat}
-          onClearConversation={clearConversation}
+          onClearConversation={() => void clearConversation()}
           onDismissError={dismissError}
         />
       ) : null}
@@ -80,16 +110,11 @@ export function App() {
       {activeTab === 'identity' ? <KnowledgePage /> : null}
 
       {activeTab === 'settings' ? (
-        <ModuleFoundationPage
-          title="User Preferences"
-          phase="Phase 2 & 4"
-          description="Database schema (user_preferences, system_settings) is ready for persisting default personality mode, preferred language, avatar mode, and voice toggles."
-          plannedCapabilities={[
-            'Default personality mode (Auto / Personal / Professional)',
-            'Preferred language & Thanglish support',
-            'Default 3D vs Real-Photo avatar selection',
-            'Voice playback & microphone defaults',
-          ]}
+        <PreferencesPage
+          sessionId={sessionId}
+          memory={visitorMemory}
+          onUpdateMemory={updateVisitorMemoryPreferences}
+          onClearMemory={clearVisitorMemory}
         />
       ) : null}
     </AppShell>

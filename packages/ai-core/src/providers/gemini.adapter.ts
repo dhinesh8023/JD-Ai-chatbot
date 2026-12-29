@@ -23,6 +23,34 @@ async function sleep(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function linkAbortSignals(
+  externalSignal: AbortSignal | undefined,
+  timeoutMs: number
+): { signal: AbortSignal; cleanup: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('TIMEOUT')), timeoutMs);
+
+  const onExternalAbort = () => {
+    controller.abort(externalSignal?.reason ?? new Error('ABORTED'));
+  };
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort(externalSignal.reason ?? new Error('ABORTED'));
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
+    },
+  };
+}
+
 export class GeminiProviderAdapter implements AIProvider {
   public readonly name = 'gemini';
   public readonly defaultModel: string;
@@ -58,15 +86,7 @@ export class GeminiProviderAdapter implements AIProvider {
     };
   }
 
-  public async generateText(options: AIGenerateOptions): Promise<AIGenerateResult> {
-    if (!this.isConfigured() || !this.apiKey) {
-      throw new AIProviderNotConfiguredError(this.name);
-    }
-
-    const model = options.model?.trim() || this.defaultModel;
-    const timeoutMs = options.timeoutMs ?? this.defaultTimeoutMs;
-    const maxRetries = Math.max(0, options.maxRetries ?? this.defaultMaxRetries);
-
+  private buildPayload(options: AIGenerateOptions) {
     const systemParts = options.messages
       .filter((m) => m.role === 'system')
       .map((m) => ({ text: m.content }));
@@ -78,11 +98,7 @@ export class GeminiProviderAdapter implements AIProvider {
         parts: [{ text: m.content }],
       }));
 
-    const endpoint = `${this.baseUrl}/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
-
-    const payload = {
+    return {
       ...(systemParts.length > 0 ? { systemInstruction: { parts: systemParts } } : {}),
       contents,
       generationConfig: {
@@ -90,23 +106,47 @@ export class GeminiProviderAdapter implements AIProvider {
         maxOutputTokens: options.maxTokens ?? 1024,
       },
     };
+  }
+
+  public async generateText(options: AIGenerateOptions): Promise<AIGenerateResult> {
+    if (!this.isConfigured() || !this.apiKey) {
+      throw new AIProviderNotConfiguredError(this.name);
+    }
+
+    const model = options.model?.trim() || this.defaultModel;
+    const timeoutMs = options.timeoutMs ?? this.defaultTimeoutMs;
+    const maxRetries = Math.max(0, options.maxRetries ?? this.defaultMaxRetries);
+
+    const endpoint = `${this.baseUrl}/models/${encodeURIComponent(
+      model
+    )}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
+    const payload = this.buildPayload(options);
 
     let lastError: AIProviderRequestError | null = null;
     const startedAt = Date.now();
 
     for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      if (options.signal?.aborted) {
+        throw new AIProviderRequestError({
+          providerName: this.name,
+          statusCode: 499,
+          code: 'REQUEST_ABORTED',
+          retryable: false,
+          message: 'Generation stopped by user.',
+        });
+      }
+
+      const { signal, cleanup } = linkAbortSignals(options.signal, timeoutMs);
 
       try {
         const response = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
-          signal: controller.signal,
+          signal,
         });
 
-        clearTimeout(timer);
+        cleanup();
 
         if (!response.ok) {
           const errBody = await response.text().catch(() => '');
@@ -130,7 +170,6 @@ export class GeminiProviderAdapter implements AIProvider {
         const data = (await response.json()) as {
           candidates?: Array<{
             content?: { parts?: Array<{ text?: string }> };
-            finishReason?: string;
           }>;
           usageMetadata?: {
             promptTokenCount?: number;
@@ -169,14 +208,27 @@ export class GeminiProviderAdapter implements AIProvider {
             : undefined,
         };
       } catch (err) {
-        clearTimeout(timer);
+        cleanup();
+        if (options.signal?.aborted) {
+          throw new AIProviderRequestError({
+            providerName: this.name,
+            statusCode: 499,
+            code: 'REQUEST_ABORTED',
+            retryable: false,
+            message: 'Generation stopped by user.',
+          });
+        }
+
         if (err instanceof AIProviderRequestError) {
           if (!err.retryable || attempt === maxRetries) throw err;
           lastError = err;
         } else {
           const isTimeout =
-            err instanceof Error &&
-            (err.name === 'AbortError' || err.name === 'TimeoutError');
+            (signal.aborted && !options.signal?.aborted) ||
+            (err instanceof Error &&
+              (err.name === 'AbortError' ||
+                err.name === 'TimeoutError' ||
+                err.message === 'TIMEOUT'));
           const reqErr = new AIProviderRequestError({
             providerName: this.name,
             statusCode: isTimeout ? 504 : 502,
@@ -203,5 +255,135 @@ export class GeminiProviderAdapter implements AIProvider {
         message: 'Gemini inference failed after retries.',
       })
     );
+  }
+
+  public async generateTextStream(
+    options: AIGenerateOptions,
+    onDelta: (chunk: string) => void
+  ): Promise<AIGenerateResult> {
+    if (!this.isConfigured() || !this.apiKey) {
+      throw new AIProviderNotConfiguredError(this.name);
+    }
+
+    const model = options.model?.trim() || this.defaultModel;
+    const timeoutMs = options.timeoutMs ?? this.defaultTimeoutMs;
+    const endpoint = `${this.baseUrl}/models/${encodeURIComponent(
+      model
+    )}:streamGenerateContent?alt=sse&key=${encodeURIComponent(this.apiKey)}`;
+    const payload = this.buildPayload(options);
+    const startedAt = Date.now();
+    const { signal, cleanup } = linkAbortSignals(options.signal, timeoutMs);
+
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal,
+      });
+
+      if (!response.ok || !response.body) {
+        const errBody = await response.text().catch(() => '');
+        throw new AIProviderRequestError({
+          providerName: this.name,
+          statusCode: response.status,
+          code: `GEMINI_HTTP_${response.status}`,
+          retryable: isRetryableStatus(response.status),
+          message: `Gemini stream returned ${response.status}: ${errBody.slice(0, 300) || response.statusText}`,
+        });
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let fullText = '';
+      let usage: AIGenerateResult['usage'];
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) continue;
+          const jsonStr = line.slice(5).trim();
+          if (!jsonStr || jsonStr === '[DONE]') continue;
+
+          try {
+            const parsed = JSON.parse(jsonStr) as {
+              candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+              usageMetadata?: {
+                promptTokenCount?: number;
+                candidatesTokenCount?: number;
+                totalTokenCount?: number;
+              };
+            };
+
+            const piece =
+              parsed.candidates?.[0]?.content?.parts
+                ?.map((p) => p.text ?? '')
+                .join('') ?? '';
+
+            if (piece) {
+              fullText += piece;
+              onDelta(piece);
+            }
+            if (parsed.usageMetadata) {
+              usage = {
+                promptTokens: parsed.usageMetadata.promptTokenCount,
+                completionTokens: parsed.usageMetadata.candidatesTokenCount,
+                totalTokens: parsed.usageMetadata.totalTokenCount,
+              };
+            }
+          } catch {
+            // ignore partial SSE chunks
+          }
+        }
+      }
+
+      cleanup();
+
+      const trimmed = fullText.trim();
+      if (!trimmed) {
+        throw new AIProviderRequestError({
+          providerName: this.name,
+          statusCode: 502,
+          code: 'GEMINI_EMPTY_RESPONSE',
+          retryable: false,
+          message: 'Gemini stream ended without content.',
+        });
+      }
+
+      return {
+        content: trimmed,
+        provider: this.name,
+        model,
+        latencyMs: Date.now() - startedAt,
+        usage,
+      };
+    } catch (err) {
+      cleanup();
+      if (options.signal?.aborted) {
+        throw new AIProviderRequestError({
+          providerName: this.name,
+          statusCode: 499,
+          code: 'REQUEST_ABORTED',
+          retryable: false,
+          message: 'Generation stopped by user.',
+        });
+      }
+      if (err instanceof AIProviderRequestError) throw err;
+      throw new AIProviderRequestError({
+        providerName: this.name,
+        statusCode: 502,
+        code: 'GEMINI_STREAM_ERROR',
+        retryable: true,
+        message: err instanceof Error ? err.message : 'Gemini streaming failed.',
+      });
+    }
   }
 }

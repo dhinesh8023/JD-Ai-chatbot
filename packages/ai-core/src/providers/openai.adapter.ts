@@ -23,6 +23,34 @@ async function sleep(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function linkAbortSignals(
+  externalSignal: AbortSignal | undefined,
+  timeoutMs: number
+): { signal: AbortSignal; cleanup: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('TIMEOUT')), timeoutMs);
+
+  const onExternalAbort = () => {
+    controller.abort(externalSignal?.reason ?? new Error('ABORTED'));
+  };
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort(externalSignal.reason ?? new Error('ABORTED'));
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
+    },
+  };
+}
+
 export class OpenAIProviderAdapter implements AIProvider {
   public readonly name = 'openai';
   public readonly defaultModel: string;
@@ -83,8 +111,17 @@ export class OpenAIProviderAdapter implements AIProvider {
     const startedAt = Date.now();
 
     for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      if (options.signal?.aborted) {
+        throw new AIProviderRequestError({
+          providerName: this.name,
+          statusCode: 499,
+          code: 'REQUEST_ABORTED',
+          retryable: false,
+          message: 'Generation stopped by user.',
+        });
+      }
+
+      const { signal, cleanup } = linkAbortSignals(options.signal, timeoutMs);
 
       try {
         const response = await fetch(endpoint, {
@@ -94,10 +131,10 @@ export class OpenAIProviderAdapter implements AIProvider {
             Authorization: `Bearer ${this.apiKey}`,
           },
           body: JSON.stringify(payload),
-          signal: controller.signal,
+          signal,
         });
 
-        clearTimeout(timer);
+        cleanup();
 
         if (!response.ok) {
           const errBody = await response.text().catch(() => '');
@@ -153,14 +190,27 @@ export class OpenAIProviderAdapter implements AIProvider {
             : undefined,
         };
       } catch (err) {
-        clearTimeout(timer);
+        cleanup();
+        if (options.signal?.aborted) {
+          throw new AIProviderRequestError({
+            providerName: this.name,
+            statusCode: 499,
+            code: 'REQUEST_ABORTED',
+            retryable: false,
+            message: 'Generation stopped by user.',
+          });
+        }
+
         if (err instanceof AIProviderRequestError) {
           if (!err.retryable || attempt === maxRetries) throw err;
           lastError = err;
         } else {
           const isTimeout =
-            err instanceof Error &&
-            (err.name === 'AbortError' || err.name === 'TimeoutError');
+            (signal.aborted && !options.signal?.aborted) ||
+            (err instanceof Error &&
+              (err.name === 'AbortError' ||
+                err.name === 'TimeoutError' ||
+                err.message === 'TIMEOUT'));
           const reqErr = new AIProviderRequestError({
             providerName: this.name,
             statusCode: isTimeout ? 504 : 502,
@@ -187,5 +237,144 @@ export class OpenAIProviderAdapter implements AIProvider {
         message: 'OpenAI inference failed after retries.',
       })
     );
+  }
+
+  public async generateTextStream(
+    options: AIGenerateOptions,
+    onDelta: (chunk: string) => void
+  ): Promise<AIGenerateResult> {
+    if (!this.isConfigured() || !this.apiKey) {
+      throw new AIProviderNotConfiguredError(this.name);
+    }
+
+    const model = options.model?.trim() || this.defaultModel;
+    const timeoutMs = options.timeoutMs ?? this.defaultTimeoutMs;
+    const endpoint = `${this.baseUrl}/chat/completions`;
+    const startedAt = Date.now();
+    const { signal, cleanup } = linkAbortSignals(options.signal, timeoutMs);
+
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: options.messages.map((m) => ({
+            role: m.role,
+            content: m.content,
+          })),
+          temperature: options.temperature ?? 0.3,
+          max_tokens: options.maxTokens ?? 1024,
+          stream: true,
+          stream_options: { include_usage: true },
+        }),
+        signal,
+      });
+
+      if (!response.ok || !response.body) {
+        const errBody = await response.text().catch(() => '');
+        throw new AIProviderRequestError({
+          providerName: this.name,
+          statusCode: response.status,
+          code: `OPENAI_HTTP_${response.status}`,
+          retryable: isRetryableStatus(response.status),
+          message: `OpenAI stream returned ${response.status}: ${errBody.slice(0, 300) || response.statusText}`,
+        });
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let fullText = '';
+      let resolvedModel = model;
+      let usage: AIGenerateResult['usage'];
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) continue;
+          const jsonStr = line.slice(5).trim();
+          if (!jsonStr || jsonStr === '[DONE]') continue;
+
+          try {
+            const parsed = JSON.parse(jsonStr) as {
+              model?: string;
+              choices?: Array<{ delta?: { content?: string } }>;
+              usage?: {
+                prompt_tokens?: number;
+                completion_tokens?: number;
+                total_tokens?: number;
+              };
+            };
+
+            if (parsed.model) resolvedModel = parsed.model;
+            const piece = parsed.choices?.[0]?.delta?.content ?? '';
+            if (piece) {
+              fullText += piece;
+              onDelta(piece);
+            }
+            if (parsed.usage) {
+              usage = {
+                promptTokens: parsed.usage.prompt_tokens,
+                completionTokens: parsed.usage.completion_tokens,
+                totalTokens: parsed.usage.total_tokens,
+              };
+            }
+          } catch {
+            // ignore partial SSE line
+          }
+        }
+      }
+
+      cleanup();
+
+      const trimmed = fullText.trim();
+      if (!trimmed) {
+        throw new AIProviderRequestError({
+          providerName: this.name,
+          statusCode: 502,
+          code: 'OPENAI_EMPTY_RESPONSE',
+          retryable: false,
+          message: 'OpenAI stream ended without content.',
+        });
+      }
+
+      return {
+        content: trimmed,
+        provider: this.name,
+        model: resolvedModel,
+        latencyMs: Date.now() - startedAt,
+        usage,
+      };
+    } catch (err) {
+      cleanup();
+      if (options.signal?.aborted) {
+        throw new AIProviderRequestError({
+          providerName: this.name,
+          statusCode: 499,
+          code: 'REQUEST_ABORTED',
+          retryable: false,
+          message: 'Generation stopped by user.',
+        });
+      }
+      if (err instanceof AIProviderRequestError) throw err;
+      throw new AIProviderRequestError({
+        providerName: this.name,
+        statusCode: 502,
+        code: 'OPENAI_STREAM_ERROR',
+        retryable: true,
+        message: err instanceof Error ? err.message : 'OpenAI streaming failed.',
+      });
+    }
   }
 }

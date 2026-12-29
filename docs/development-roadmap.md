@@ -30,12 +30,13 @@ Each phase follows a strict gate: **IMPLEMENT → TEST → RUN → PREVIEW → V
   - Persistent `ConversationStore` (Supabase + local fallback) and `scripts/test-rag-phase3.mjs` evaluation suite.
   - Mobile responsiveness verified across `320px`, `375px`, `425px`, `768px`, `1024px`, `1366px`, and `1920px`.
 
-## Phase 4: Multilingual Intelligence & Personality Modes
-- **Goals**: Support Personal, Professional, and Automatic modes across English, Tamil, Thanglish, and Hindi.
-- **Deliverables**:
-  - Language detection & Thanglish normalization/handling (`en`, `ta`, `thanglish`, `hi`, configurable extra languages).
-  - Mode classifier (`auto` → `personal` vs `professional`) + manual UI override.
-  - Fact-preserving multilingual evaluation checks.
+## Phase 4: Conversation Intelligence, Memory & Streaming *(Completed)*
+- **Goals**: Upgrade JD-AI from single-turn RAG Q&A into a multi-turn, context-aware conversational assistant with isolated visitor memory.
+- **Delivered**:
+  - Conversation search, rename, clear, delete, session isolation, message feedback, and `0004_conversation_memory_and_feedback.sql`.
+  - Context/anaphora resolution (`resolveConversationalContext`), topic-shift tracking, rolling conversation summaries, and opt-in `VisitorMemoryProfile` isolated from public knowledge.
+  - SSE streaming (`POST /api/chat/stream`), typing indicator, Stop generation, Copy, Regenerate, Retry, and dynamic suggested follow-ups.
+  - `scripts/test-memory-phase4.mjs` evaluation suite.
 
 ## Phase 5: 3D Avatar & Real-Photo Integration
 - **Goals**: Replace Phase 1 `AvatarStage` placeholder with a real interactive 3D avatar and uploaded photo switcher.

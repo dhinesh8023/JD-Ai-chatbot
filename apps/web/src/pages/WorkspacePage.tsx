@@ -6,6 +6,7 @@ import type {
   AvatarState,
   ChatMessage,
   ChatStatusResponse,
+  MessageFeedback,
   PersonalityMode,
   RagDiagnostics,
   SupportedLanguage,
@@ -22,14 +23,24 @@ export interface WorkspacePageProps {
   messages: ChatMessage[];
   mode: PersonalityMode;
   language: SupportedLanguage;
+  activeTopic?: string | null;
+  conversationSummary?: string | null;
+  memoryEnabled?: boolean;
   isSending: boolean;
   error: string | null;
+  lastFailedPrompt: string | null;
   lastRagPreview: RagDiagnostics | null;
+  lastPreLlmFollowUps: string[];
   chatStatus: ChatStatusResponse | null;
   statusLoading: boolean;
   onModeChange: (mode: PersonalityMode) => void;
   onLanguageChange: (language: SupportedLanguage) => void;
+  onToggleMemory: () => void;
   onSendMessage: (text: string) => Promise<void>;
+  onStopGeneration: () => void;
+  onRetryLast: () => Promise<void>;
+  onRegenerate: (assistantMessageId?: string) => Promise<void>;
+  onFeedback: (messageId: string, feedback: MessageFeedback) => void;
   onNewChat: () => void;
   onClearConversation: () => void;
   onDismissError: () => void;
@@ -44,14 +55,24 @@ export function WorkspacePage({
   messages,
   mode,
   language,
+  activeTopic,
+  conversationSummary,
+  memoryEnabled,
   isSending,
   error,
+  lastFailedPrompt,
   lastRagPreview,
+  lastPreLlmFollowUps,
   chatStatus,
   statusLoading,
   onModeChange,
   onLanguageChange,
+  onToggleMemory,
   onSendMessage,
+  onStopGeneration,
+  onRetryLast,
+  onRegenerate,
+  onFeedback,
   onNewChat,
   onClearConversation,
   onDismissError,
@@ -62,13 +83,13 @@ export function WorkspacePage({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="magenta">Personal AI Twin</Badge>
-            <Badge tone="purple">RAG Intelligence</Badge>
+            <Badge tone="purple">Conversational Memory</Badge>
           </div>
           <h2 className="mt-2 font-display text-xl sm:text-3xl font-bold tracking-tight text-white break-words">
             Meet JD-AI — Digital Identity of Dhinesh Jayavel
           </h2>
           <p className="mt-1 text-xs sm:text-sm text-zinc-400">
-            Independent Chat and Avatar modules communicating through a shared application bridge.
+            Context-aware multi-turn conversations, streaming responses, and isolated session memory.
           </p>
         </div>
       </div>
@@ -88,14 +109,24 @@ export function WorkspacePage({
             messages={messages}
             mode={mode}
             language={language}
+            activeTopic={activeTopic}
+            conversationSummary={conversationSummary}
+            memoryEnabled={memoryEnabled}
             isSending={isSending}
             error={error}
+            lastFailedPrompt={lastFailedPrompt}
             lastRagPreview={lastRagPreview}
+            lastPreLlmFollowUps={lastPreLlmFollowUps}
             chatStatus={chatStatus}
             statusLoading={statusLoading}
             onModeChange={onModeChange}
             onLanguageChange={onLanguageChange}
+            onToggleMemory={onToggleMemory}
             onSendMessage={onSendMessage}
+            onStopGeneration={onStopGeneration}
+            onRetryLast={onRetryLast}
+            onRegenerate={onRegenerate}
+            onFeedback={onFeedback}
             onNewChat={onNewChat}
             onClearConversation={onClearConversation}
             onDismissError={onDismissError}

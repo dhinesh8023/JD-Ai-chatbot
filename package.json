@@ -18,7 +18,8 @@
     "dev": "concurrently -n SERVER,WEB -c magenta,cyan \"npm run dev:server\" \"npm run dev:web\"",
     "test:health": "node scripts/check-health.mjs",
     "test:knowledge": "node scripts/test-knowledge-phase2.mjs",
-    "test:rag": "node scripts/test-rag-phase3.mjs"
+    "test:rag": "node scripts/test-rag-phase3.mjs",
+    "test:memory": "node scripts/test-memory-phase4.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

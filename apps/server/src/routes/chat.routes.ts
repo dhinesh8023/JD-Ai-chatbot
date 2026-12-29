@@ -1,22 +1,64 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import type { ChatStatusResponse } from '@jd-ai/shared';
+import type { ChatStatusResponse, ChatStreamEvent } from '@jd-ai/shared';
 import { AppError } from '../middleware/errorHandler.js';
 import { validateBody } from '../middleware/validate.js';
 import { getAIStatus, getTokenTelemetry } from '../services/ai.service.js';
 import { getConversationStore } from '../services/conversation-store.js';
 import { createEmbeddingService } from '../services/document-pipeline.service.js';
 import { getKnowledgeStore } from '../services/knowledge-store.js';
-import { executeRagChat, prepareRagContext } from '../services/rag.service.js';
+import {
+  executeRagChat,
+  executeRagChatStream,
+  prepareRagContext,
+  regenerateRagReply,
+} from '../services/rag.service.js';
 
 export const chatRouter = Router();
 
 const chatRequestSchema = z.object({
   message: z.string().trim().min(1, 'Message cannot be empty.').max(4000),
   conversationId: z.string().uuid().optional(),
-  sessionId: z.string().max(128).optional(),
+  sessionId: z.string().trim().min(1).max(128).optional(),
   mode: z.enum(['auto', 'personal', 'professional']).default('auto'),
   language: z.enum(['auto', 'en', 'ta', 'thanglish', 'hi']).default('auto'),
+});
+
+const createConversationSchema = z.object({
+  title: z.string().trim().min(1).max(160).optional().default('New Conversation'),
+  sessionId: z.string().trim().min(1).max(128).optional(),
+  mode: z.enum(['auto', 'personal', 'professional']).optional().default('auto'),
+  language: z.enum(['auto', 'en', 'ta', 'thanglish', 'hi']).optional().default('auto'),
+  memoryEnabled: z.boolean().optional().default(true),
+});
+
+const updateConversationSchema = z.object({
+  title: z.string().trim().min(1).max(160).optional(),
+  memoryEnabled: z.boolean().optional(),
+  personalityMode: z.enum(['auto', 'personal', 'professional']).optional(),
+  language: z.enum(['auto', 'en', 'ta', 'thanglish', 'hi']).optional(),
+  sessionId: z.string().trim().min(1).max(128).optional(),
+});
+
+const feedbackSchema = z.object({
+  feedback: z.enum(['up', 'down']).nullable(),
+  sessionId: z.string().trim().min(1).max(128).optional(),
+});
+
+const regenerateSchema = z.object({
+  conversationId: z.string().uuid(),
+  assistantMessageId: z.string().uuid().optional(),
+  sessionId: z.string().trim().min(1).max(128).optional(),
+  mode: z.enum(['auto', 'personal', 'professional']).optional(),
+  language: z.enum(['auto', 'en', 'ta', 'thanglish', 'hi']).optional(),
+});
+
+const memoryUpdateSchema = z.object({
+  preferredMode: z.enum(['auto', 'personal', 'professional']).optional(),
+  preferredLanguage: z.enum(['auto', 'en', 'ta', 'thanglish', 'hi']).optional(),
+  allowLongTermMemory: z.boolean().optional(),
+  rememberedTopics: z.array(z.string().trim().max(120)).max(20).optional(),
+  notes: z.array(z.string().trim().max(240)).max(20).optional(),
 });
 
 chatRouter.get('/status', (_req, res) => {
@@ -26,10 +68,11 @@ chatRouter.get('/status', (_req, res) => {
 
   const payload: ChatStatusResponse = {
     ready: aiStatus.configured,
-    phase: 'Phase 3 — Intelligence & RAG Engine',
+    phase: 'Phase 4 — Conversation Intelligence & Memory',
     activeProvider: aiStatus.activeProvider,
     activeModel: aiStatus.activeModel,
     ragEnabled: true,
+    streamingSupported: true,
     storageBackend: store.backendName,
     embeddingProvider: embeddingInfo.provider,
     tokenTelemetry: getTokenTelemetry(),
@@ -38,20 +81,46 @@ chatRouter.get('/status', (_req, res) => {
   res.status(200).json(payload);
 });
 
-chatRouter.get('/conversations', async (_req, res, next) => {
+chatRouter.get('/conversations', async (req, res, next) => {
   try {
     const store = getConversationStore();
-    const conversations = await store.listConversations(40);
+    const q = typeof req.query.q === 'string' ? req.query.q : undefined;
+    const sessionId =
+      typeof req.query.sessionId === 'string' ? req.query.sessionId : undefined;
+    const conversations = await store.listConversations({ q, sessionId, limit: 40 });
     res.status(200).json({ conversations, backend: store.backendName });
   } catch (err) {
     next(err);
   }
 });
 
+chatRouter.post(
+  '/conversations',
+  validateBody(createConversationSchema),
+  async (req, res, next) => {
+    try {
+      const store = getConversationStore();
+      const body = req.body as z.infer<typeof createConversationSchema>;
+      const conversation = await store.ensureConversation({
+        sessionId: body.sessionId,
+        title: body.title,
+        mode: body.mode,
+        language: body.language,
+        memoryEnabled: body.memoryEnabled,
+      });
+      res.status(201).json({ conversation });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 chatRouter.get('/conversations/:id', async (req, res, next) => {
   try {
     const store = getConversationStore();
-    const detail = await store.getConversation(String(req.params.id));
+    const sessionId =
+      typeof req.query.sessionId === 'string' ? req.query.sessionId : undefined;
+    const detail = await store.getConversation(String(req.params.id), sessionId);
     if (!detail) {
       throw new AppError('Conversation not found.', 404, 'CONVERSATION_NOT_FOUND');
     }
@@ -61,10 +130,58 @@ chatRouter.get('/conversations/:id', async (req, res, next) => {
   }
 });
 
+chatRouter.patch(
+  '/conversations/:id',
+  validateBody(updateConversationSchema),
+  async (req, res, next) => {
+    try {
+      const store = getConversationStore();
+      const body = req.body as z.infer<typeof updateConversationSchema>;
+      const updated = await store.updateConversationMeta(
+        String(req.params.id),
+        {
+          title: body.title,
+          memoryEnabled: body.memoryEnabled,
+          personalityMode: body.personalityMode,
+          language: body.language,
+        },
+        body.sessionId
+      );
+      if (!updated) {
+        throw new AppError('Conversation not found.', 404, 'CONVERSATION_NOT_FOUND');
+      }
+      res.status(200).json({ conversation: updated });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+chatRouter.post('/conversations/:id/clear', async (req, res, next) => {
+  try {
+    const store = getConversationStore();
+    const sessionId =
+      typeof req.query.sessionId === 'string'
+        ? req.query.sessionId
+        : typeof req.body?.sessionId === 'string'
+          ? req.body.sessionId
+          : undefined;
+    const cleared = await store.clearConversation(String(req.params.id), sessionId);
+    if (!cleared) {
+      throw new AppError('Conversation not found.', 404, 'CONVERSATION_NOT_FOUND');
+    }
+    res.status(200).json({ conversation: cleared });
+  } catch (err) {
+    next(err);
+  }
+});
+
 chatRouter.delete('/conversations/:id', async (req, res, next) => {
   try {
     const store = getConversationStore();
-    const deleted = await store.deleteConversation(String(req.params.id));
+    const sessionId =
+      typeof req.query.sessionId === 'string' ? req.query.sessionId : undefined;
+    const deleted = await store.deleteConversation(String(req.params.id), sessionId);
     if (!deleted) {
       throw new AppError('Conversation not found.', 404, 'CONVERSATION_NOT_FOUND');
     }
@@ -74,21 +191,80 @@ chatRouter.delete('/conversations/:id', async (req, res, next) => {
   }
 });
 
-/**
- * Runs the 12-step RAG retrieval, language/intent detection, verification filtering,
- * conflict detection, and prompt construction pipeline for inspection & evaluation.
- */
+chatRouter.patch(
+  '/conversations/:id/messages/:messageId/feedback',
+  validateBody(feedbackSchema),
+  async (req, res, next) => {
+    try {
+      const store = getConversationStore();
+      const body = req.body as z.infer<typeof feedbackSchema>;
+      const updated = await store.setMessageFeedback(
+        String(req.params.id),
+        String(req.params.messageId),
+        body.feedback,
+        body.sessionId
+      );
+      if (!updated) {
+        throw new AppError('Message not found.', 404, 'MESSAGE_NOT_FOUND');
+      }
+      res.status(200).json({ message: updated });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+chatRouter.get('/memory/:sessionId', async (req, res, next) => {
+  try {
+    const store = getConversationStore();
+    const memory = await store.getVisitorMemory(String(req.params.sessionId));
+    res.status(200).json({ memory });
+  } catch (err) {
+    next(err);
+  }
+});
+
+chatRouter.put(
+  '/memory/:sessionId',
+  validateBody(memoryUpdateSchema),
+  async (req, res, next) => {
+    try {
+      const store = getConversationStore();
+      const memory = await store.updateVisitorMemory(
+        String(req.params.sessionId),
+        req.body
+      );
+      res.status(200).json({ memory });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+chatRouter.delete('/memory/:sessionId', async (req, res, next) => {
+  try {
+    const store = getConversationStore();
+    const memory = await store.clearVisitorMemory(String(req.params.sessionId));
+    res.status(200).json({ cleared: true, memory });
+  } catch (err) {
+    next(err);
+  }
+});
+
 chatRouter.post(
   '/evaluate-rag',
   validateBody(chatRequestSchema),
   async (req, res, next) => {
     try {
-      const { message, conversationId, mode, language } = req.body as z.infer<
+      const { message, conversationId, sessionId, mode, language } = req.body as z.infer<
         typeof chatRequestSchema
       >;
       const convStore = getConversationStore();
       const detail = conversationId
-        ? await convStore.getConversation(conversationId)
+        ? await convStore.getConversation(conversationId, sessionId)
+        : null;
+      const visitorMemory = sessionId
+        ? await convStore.getVisitorMemory(sessionId)
         : null;
 
       const result = await prepareRagContext({
@@ -96,6 +272,9 @@ chatRouter.post(
         mode,
         language,
         history: detail?.messages.slice(-8) ?? [],
+        priorTopic: detail?.conversation.activeTopic,
+        conversationSummary: detail?.conversation.summary,
+        visitorMemory,
       });
 
       res.status(200).json(result);
@@ -105,14 +284,88 @@ chatRouter.post(
   }
 );
 
+chatRouter.post(
+  '/regenerate',
+  validateBody(regenerateSchema),
+  async (req, res, next) => {
+    try {
+      const body = req.body as z.infer<typeof regenerateSchema>;
+      const response = await regenerateRagReply(body);
+      res.status(200).json(response);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+chatRouter.post(
+  '/stream',
+  validateBody(chatRequestSchema),
+  async (req, res) => {
+    const { message, conversationId, sessionId, mode, language } = req.body as z.infer<
+      typeof chatRequestSchema
+    >;
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    const abortController = new AbortController();
+    req.on('close', () => {
+      if (!res.writableEnded) {
+        abortController.abort();
+      }
+    });
+
+    const writeEvent = (event: ChatStreamEvent) => {
+      if (res.writableEnded) return;
+      res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+    };
+
+    try {
+      await executeRagChatStream(
+        {
+          message,
+          conversationId,
+          sessionId,
+          mode,
+          language,
+          signal: abortController.signal,
+        },
+        writeEvent
+      );
+    } catch (err) {
+      const statusCode = err instanceof AppError ? err.statusCode : 500;
+      const code = err instanceof AppError ? err.code : 'STREAM_ERROR';
+      const details = err instanceof AppError ? err.details : undefined;
+      const errMessage =
+        err instanceof Error ? err.message : 'Streaming request failed.';
+
+      writeEvent({
+        type: 'error',
+        code,
+        statusCode,
+        message: errMessage,
+        details,
+      });
+    } finally {
+      if (!res.writableEnded) {
+        res.end();
+      }
+    }
+  }
+);
+
 chatRouter.post('/', validateBody(chatRequestSchema), async (req, res, next) => {
   try {
-    const { message, conversationId, mode, language } = req.body as z.infer<
+    const { message, conversationId, sessionId, mode, language } = req.body as z.infer<
       typeof chatRequestSchema
     >;
     const response = await executeRagChat({
       message,
       conversationId,
+      sessionId,
       mode,
       language,
     });

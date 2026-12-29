@@ -7,33 +7,101 @@ import type {
   ChatMessage,
   Conversation,
   ConversationDetail,
+  MessageFeedback,
   PersonalityMode,
   SupportedLanguage,
+  VisitorMemoryProfile,
 } from '@jd-ai/shared';
 import { supabaseAdmin } from '../config/supabase.js';
 
 export interface ConversationStore {
   readonly backendName: 'supabase' | 'local-fallback';
-  listConversations(limit?: number): Promise<Conversation[]>;
-  getConversation(id: string): Promise<ConversationDetail | null>;
+  listConversations(params?: {
+    q?: string;
+    sessionId?: string;
+    limit?: number;
+  }): Promise<Conversation[]>;
+  getConversation(
+    id: string,
+    sessionId?: string
+  ): Promise<ConversationDetail | null>;
   ensureConversation(params: {
     conversationId?: string;
+    sessionId?: string;
     title: string;
     mode: PersonalityMode;
     language: SupportedLanguage;
+    memoryEnabled?: boolean;
   }): Promise<Conversation>;
+  renameConversation(
+    id: string,
+    title: string,
+    sessionId?: string
+  ): Promise<Conversation | null>;
+  updateConversationMeta(
+    id: string,
+    patch: Partial<{
+      title: string;
+      summary: string | null;
+      activeTopic: string | null;
+      personalityMode: PersonalityMode;
+      language: SupportedLanguage;
+      memoryEnabled: boolean;
+    }>,
+    sessionId?: string
+  ): Promise<Conversation | null>;
+  clearConversation(id: string, sessionId?: string): Promise<Conversation | null>;
   appendMessage(msg: ChatMessage): Promise<ChatMessage>;
-  deleteConversation(id: string): Promise<boolean>;
+  setMessageFeedback(
+    conversationId: string,
+    messageId: string,
+    feedback: MessageFeedback | null,
+    sessionId?: string
+  ): Promise<ChatMessage | null>;
+  deleteConversation(id: string, sessionId?: string): Promise<boolean>;
+  getVisitorMemory(sessionId: string): Promise<VisitorMemoryProfile>;
+  updateVisitorMemory(
+    sessionId: string,
+    patch: Partial<
+      Pick<
+        VisitorMemoryProfile,
+        'preferredMode' | 'preferredLanguage' | 'allowLongTermMemory' | 'rememberedTopics' | 'notes'
+      >
+    >
+  ): Promise<VisitorMemoryProfile>;
+  clearVisitorMemory(sessionId: string): Promise<VisitorMemoryProfile>;
 }
 
 interface LocalConversationDb {
   conversations: Conversation[];
   messages: ChatMessage[];
+  visitorMemories: VisitorMemoryProfile[];
 }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const LOCAL_DATA_DIR = path.resolve(__dirname, '../../.local-data');
 const LOCAL_CONV_PATH = path.join(LOCAL_DATA_DIR, 'conversations-db.json');
+
+function defaultVisitorMemory(sessionId: string): VisitorMemoryProfile {
+  return {
+    sessionId,
+    preferredMode: 'auto',
+    preferredLanguage: 'auto',
+    allowLongTermMemory: false,
+    rememberedTopics: [],
+    notes: [],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function checkSessionAccess(
+  conversation: Conversation,
+  sessionId?: string
+): boolean {
+  if (!sessionId) return true;
+  if (!conversation.visitorSessionId) return true;
+  return conversation.visitorSessionId === sessionId;
+}
 
 class LocalConversationStore implements ConversationStore {
   public readonly backendName = 'local-fallback' as const;
@@ -47,9 +115,10 @@ class LocalConversationStore implements ConversationStore {
       return {
         conversations: parsed.conversations ?? [],
         messages: parsed.messages ?? [],
+        visitorMemories: parsed.visitorMemories ?? [],
       };
     } catch {
-      return { conversations: [], messages: [] };
+      return { conversations: [], messages: [], visitorMemories: [] };
     }
   }
 
@@ -66,17 +135,40 @@ class LocalConversationStore implements ConversationStore {
     return run;
   }
 
-  public async listConversations(limit = 30): Promise<Conversation[]> {
+  public async listConversations(params?: {
+    q?: string;
+    sessionId?: string;
+    limit?: number;
+  }): Promise<Conversation[]> {
     const db = await this.readDb();
-    return [...db.conversations]
+    const qLower = params?.q?.trim().toLowerCase() ?? '';
+    const limit = params?.limit ?? 40;
+
+    return db.conversations
+      .filter((c) => checkSessionAccess(c, params?.sessionId))
+      .filter((c) => {
+        if (!qLower) return true;
+        const convMsgs = db.messages
+          .filter((m) => m.conversationId === c.id)
+          .map((m) => m.content)
+          .join(' ');
+        const haystack =
+          `${c.title} ${c.summary ?? ''} ${c.activeTopic ?? ''} ${convMsgs}`.toLowerCase();
+        return haystack.includes(qLower);
+      })
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .slice(0, limit);
   }
 
-  public async getConversation(id: string): Promise<ConversationDetail | null> {
+  public async getConversation(
+    id: string,
+    sessionId?: string
+  ): Promise<ConversationDetail | null> {
     const db = await this.readDb();
     const conversation = db.conversations.find((c) => c.id === id);
-    if (!conversation) return null;
+    if (!conversation || !checkSessionAccess(conversation, sessionId)) {
+      return null;
+    }
     const messages = db.messages
       .filter((m) => m.conversationId === id)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -85,14 +177,23 @@ class LocalConversationStore implements ConversationStore {
 
   public async ensureConversation(params: {
     conversationId?: string;
+    sessionId?: string;
     title: string;
     mode: PersonalityMode;
     language: SupportedLanguage;
+    memoryEnabled?: boolean;
   }): Promise<Conversation> {
     return this.mutateDb((db) => {
       if (params.conversationId) {
-        const existing = db.conversations.find((c) => c.id === params.conversationId);
-        if (existing) return existing;
+        const existing = db.conversations.find(
+          (c) => c.id === params.conversationId
+        );
+        if (existing) {
+          if (!checkSessionAccess(existing, params.sessionId)) {
+            throw new Error('Conversation belongs to another visitor session.');
+          }
+          return existing;
+        }
       }
 
       const now = new Date().toISOString();
@@ -101,6 +202,10 @@ class LocalConversationStore implements ConversationStore {
         title: params.title,
         personalityMode: params.mode,
         language: params.language,
+        summary: null,
+        activeTopic: null,
+        visitorSessionId: params.sessionId ?? null,
+        memoryEnabled: params.memoryEnabled ?? true,
         messageCount: 0,
         createdAt: now,
         updatedAt: now,
@@ -110,24 +215,160 @@ class LocalConversationStore implements ConversationStore {
     });
   }
 
+  public async renameConversation(
+    id: string,
+    title: string,
+    sessionId?: string
+  ): Promise<Conversation | null> {
+    return this.updateConversationMeta(id, { title: title.trim() }, sessionId);
+  }
+
+  public async updateConversationMeta(
+    id: string,
+    patch: Partial<{
+      title: string;
+      summary: string | null;
+      activeTopic: string | null;
+      personalityMode: PersonalityMode;
+      language: SupportedLanguage;
+      memoryEnabled: boolean;
+    }>,
+    sessionId?: string
+  ): Promise<Conversation | null> {
+    return this.mutateDb((db) => {
+      const idx = db.conversations.findIndex((c) => c.id === id);
+      if (idx < 0) return null;
+      const current = db.conversations[idx]!;
+      if (!checkSessionAccess(current, sessionId)) return null;
+
+      const updated: Conversation = {
+        ...current,
+        ...patch,
+        updatedAt: new Date().toISOString(),
+      };
+      db.conversations[idx] = updated;
+      return updated;
+    });
+  }
+
+  public async clearConversation(
+    id: string,
+    sessionId?: string
+  ): Promise<Conversation | null> {
+    return this.mutateDb((db) => {
+      const idx = db.conversations.findIndex((c) => c.id === id);
+      if (idx < 0) return null;
+      const current = db.conversations[idx]!;
+      if (!checkSessionAccess(current, sessionId)) return null;
+
+      db.messages = db.messages.filter((m) => m.conversationId !== id);
+      const reset: Conversation = {
+        ...current,
+        title: 'New Conversation',
+        summary: null,
+        activeTopic: null,
+        messageCount: 0,
+        updatedAt: new Date().toISOString(),
+      };
+      db.conversations[idx] = reset;
+      return reset;
+    });
+  }
+
   public async appendMessage(msg: ChatMessage): Promise<ChatMessage> {
     return this.mutateDb((db) => {
       db.messages.push(msg);
       const conv = db.conversations.find((c) => c.id === msg.conversationId);
       if (conv) {
-        conv.messageCount += 1;
+        conv.messageCount = db.messages.filter(
+          (m) => m.conversationId === conv.id
+        ).length;
         conv.updatedAt = msg.createdAt;
       }
       return msg;
     });
   }
 
-  public async deleteConversation(id: string): Promise<boolean> {
+  public async setMessageFeedback(
+    conversationId: string,
+    messageId: string,
+    feedback: MessageFeedback | null,
+    sessionId?: string
+  ): Promise<ChatMessage | null> {
     return this.mutateDb((db) => {
-      const before = db.conversations.length;
+      const conv = db.conversations.find((c) => c.id === conversationId);
+      if (!conv || !checkSessionAccess(conv, sessionId)) return null;
+
+      const idx = db.messages.findIndex(
+        (m) => m.id === messageId && m.conversationId === conversationId
+      );
+      if (idx < 0) return null;
+      const updated: ChatMessage = {
+        ...db.messages[idx]!,
+        feedback,
+      };
+      db.messages[idx] = updated;
+      return updated;
+    });
+  }
+
+  public async deleteConversation(
+    id: string,
+    sessionId?: string
+  ): Promise<boolean> {
+    return this.mutateDb((db) => {
+      const target = db.conversations.find((c) => c.id === id);
+      if (!target || !checkSessionAccess(target, sessionId)) return false;
+
       db.conversations = db.conversations.filter((c) => c.id !== id);
       db.messages = db.messages.filter((m) => m.conversationId !== id);
-      return db.conversations.length < before;
+      return true;
+    });
+  }
+
+  public async getVisitorMemory(sessionId: string): Promise<VisitorMemoryProfile> {
+    const db = await this.readDb();
+    return (
+      db.visitorMemories.find((m) => m.sessionId === sessionId) ??
+      defaultVisitorMemory(sessionId)
+    );
+  }
+
+  public async updateVisitorMemory(
+    sessionId: string,
+    patch: Partial<
+      Pick<
+        VisitorMemoryProfile,
+        | 'preferredMode'
+        | 'preferredLanguage'
+        | 'allowLongTermMemory'
+        | 'rememberedTopics'
+        | 'notes'
+      >
+    >
+  ): Promise<VisitorMemoryProfile> {
+    return this.mutateDb((db) => {
+      const idx = db.visitorMemories.findIndex((m) => m.sessionId === sessionId);
+      const base = idx >= 0 ? db.visitorMemories[idx]! : defaultVisitorMemory(sessionId);
+      const next: VisitorMemoryProfile = {
+        ...base,
+        ...patch,
+        sessionId,
+        updatedAt: new Date().toISOString(),
+      };
+      if (idx >= 0) db.visitorMemories[idx] = next;
+      else db.visitorMemories.push(next);
+      return next;
+    });
+  }
+
+  public async clearVisitorMemory(sessionId: string): Promise<VisitorMemoryProfile> {
+    return this.mutateDb((db) => {
+      const fresh = defaultVisitorMemory(sessionId);
+      db.visitorMemories = db.visitorMemories.filter(
+        (m) => m.sessionId !== sessionId
+      );
+      return fresh;
     });
   }
 }
@@ -140,27 +381,90 @@ class SupabaseConversationStore implements ConversationStore {
     this.client = client;
   }
 
-  public async listConversations(limit = 30): Promise<Conversation[]> {
-    const { data, error } = await this.client
-      .from('conversations')
-      .select('*')
-      .order('updated_at', { ascending: false })
-      .limit(limit);
-
-    if (error) throw new Error(`Supabase listConversations failed: ${error.message}`);
-
-    return (data ?? []).map((row) => ({
+  private mapConversation(
+    row: Record<string, unknown>,
+    summary?: string | null,
+    messageCount = 0
+  ): Conversation {
+    return {
       id: String(row.id),
       title: String(row.title),
       personalityMode: row.personality_mode as PersonalityMode,
       language: row.language as SupportedLanguage,
-      messageCount: 0,
+      summary: summary ?? null,
+      activeTopic: row.active_topic ? String(row.active_topic) : null,
+      visitorSessionId: row.visitor_session_id
+        ? String(row.visitor_session_id)
+        : null,
+      memoryEnabled:
+        row.memory_enabled === undefined ? true : Boolean(row.memory_enabled),
+      messageCount,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
-    }));
+    };
   }
 
-  public async getConversation(id: string): Promise<ConversationDetail | null> {
+  private mapMessage(row: Record<string, unknown>): ChatMessage {
+    const meta = (row.metadata as Record<string, unknown>) ?? {};
+    return {
+      id: String(row.id),
+      conversationId: String(row.conversation_id),
+      role: row.role as ChatMessage['role'],
+      content: String(row.content),
+      detectedLanguage:
+        (row.detected_language as ChatMessage['detectedLanguage']) ?? undefined,
+      effectiveMode:
+        (row.effective_mode as ChatMessage['effectiveMode']) ?? undefined,
+      intent: meta.intent as ChatMessage['intent'],
+      sources: meta.sources as ChatMessage['sources'],
+      ragDiagnostics: meta.ragDiagnostics as ChatMessage['ragDiagnostics'],
+      followUpSuggestions: Array.isArray(row.follow_up_suggestions)
+        ? (row.follow_up_suggestions as string[])
+        : (meta.followUpSuggestions as string[] | undefined),
+      feedback: (row.feedback as MessageFeedback | null) ?? null,
+      regeneratedFromId: row.regenerated_from_id
+        ? String(row.regenerated_from_id)
+        : null,
+      usage: meta.usage as ChatMessage['usage'],
+      model: meta.model as string | undefined,
+      provider: meta.provider as string | undefined,
+      createdAt: String(row.created_at),
+    };
+  }
+
+  public async listConversations(params?: {
+    q?: string;
+    sessionId?: string;
+    limit?: number;
+  }): Promise<Conversation[]> {
+    let query = this.client
+      .from('conversations')
+      .select('*')
+      .order('updated_at', { ascending: false })
+      .limit(params?.limit ?? 40);
+
+    if (params?.sessionId) {
+      query = query.or(
+        `visitor_session_id.eq.${params.sessionId},visitor_session_id.is.null`
+      );
+    }
+
+    if (params?.q?.trim()) {
+      query = query.ilike('title', `%${params.q.trim()}%`);
+    }
+
+    const { data, error } = await query;
+    if (error) throw new Error(`Supabase listConversations failed: ${error.message}`);
+
+    return (data ?? []).map((row) =>
+      this.mapConversation(row as Record<string, unknown>)
+    );
+  }
+
+  public async getConversation(
+    id: string,
+    sessionId?: string
+  ): Promise<ConversationDetail | null> {
     const { data: convRow, error: convErr } = await this.client
       .from('conversations')
       .select('*')
@@ -170,6 +474,12 @@ class SupabaseConversationStore implements ConversationStore {
     if (convErr) throw new Error(`Supabase getConversation failed: ${convErr.message}`);
     if (!convRow) return null;
 
+    const { data: sumRow } = await this.client
+      .from('chat_history_summaries')
+      .select('summary, message_count')
+      .eq('conversation_id', id)
+      .maybeSingle();
+
     const { data: msgRows, error: msgErr } = await this.client
       .from('messages')
       .select('*')
@@ -178,63 +488,36 @@ class SupabaseConversationStore implements ConversationStore {
 
     if (msgErr) throw new Error(`Supabase getMessages failed: ${msgErr.message}`);
 
-    const messages: ChatMessage[] = (msgRows ?? []).map((row) => {
-      const meta = (row.metadata as Record<string, unknown>) ?? {};
-      return {
-        id: String(row.id),
-        conversationId: String(row.conversation_id),
-        role: row.role as ChatMessage['role'],
-        content: String(row.content),
-        detectedLanguage: (row.detected_language as ChatMessage['detectedLanguage']) ?? undefined,
-        effectiveMode: (row.effective_mode as ChatMessage['effectiveMode']) ?? undefined,
-        intent: meta.intent as ChatMessage['intent'],
-        sources: meta.sources as ChatMessage['sources'],
-        ragDiagnostics: meta.ragDiagnostics as ChatMessage['ragDiagnostics'],
-        usage: meta.usage as ChatMessage['usage'],
-        model: meta.model as string | undefined,
-        provider: meta.provider as string | undefined,
-        createdAt: String(row.created_at),
-      };
-    });
+    const messages = (msgRows ?? []).map((r) =>
+      this.mapMessage(r as Record<string, unknown>)
+    );
+    const conversation = this.mapConversation(
+      convRow as Record<string, unknown>,
+      sumRow?.summary ? String(sumRow.summary) : null,
+      messages.length
+    );
 
-    return {
-      conversation: {
-        id: String(convRow.id),
-        title: String(convRow.title),
-        personalityMode: convRow.personality_mode as PersonalityMode,
-        language: convRow.language as SupportedLanguage,
-        messageCount: messages.length,
-        createdAt: String(convRow.created_at),
-        updatedAt: String(convRow.updated_at),
-      },
-      messages,
-    };
+    if (!checkSessionAccess(conversation, sessionId)) {
+      return null;
+    }
+
+    return { conversation, messages };
   }
 
   public async ensureConversation(params: {
     conversationId?: string;
+    sessionId?: string;
     title: string;
     mode: PersonalityMode;
     language: SupportedLanguage;
+    memoryEnabled?: boolean;
   }): Promise<Conversation> {
     if (params.conversationId) {
-      const { data: existing } = await this.client
-        .from('conversations')
-        .select('*')
-        .eq('id', params.conversationId)
-        .maybeSingle();
-
-      if (existing) {
-        return {
-          id: String(existing.id),
-          title: String(existing.title),
-          personalityMode: existing.personality_mode as PersonalityMode,
-          language: existing.language as SupportedLanguage,
-          messageCount: 0,
-          createdAt: String(existing.created_at),
-          updatedAt: String(existing.updated_at),
-        };
-      }
+      const existing = await this.getConversation(
+        params.conversationId,
+        params.sessionId
+      );
+      if (existing) return existing.conversation;
     }
 
     const id = params.conversationId ?? crypto.randomUUID();
@@ -245,21 +528,94 @@ class SupabaseConversationStore implements ConversationStore {
         title: params.title,
         personality_mode: params.mode,
         language: params.language,
+        visitor_session_id: params.sessionId ?? null,
+        memory_enabled: params.memoryEnabled ?? true,
       })
       .select('*')
       .single();
 
     if (error) throw new Error(`Supabase createConversation failed: ${error.message}`);
+    return this.mapConversation(data as Record<string, unknown>);
+  }
 
-    return {
-      id: String(data.id),
-      title: String(data.title),
-      personalityMode: data.personality_mode as PersonalityMode,
-      language: data.language as SupportedLanguage,
-      messageCount: 0,
-      createdAt: String(data.created_at),
-      updatedAt: String(data.updated_at),
-    };
+  public async renameConversation(
+    id: string,
+    title: string,
+    sessionId?: string
+  ): Promise<Conversation | null> {
+    return this.updateConversationMeta(id, { title: title.trim() }, sessionId);
+  }
+
+  public async updateConversationMeta(
+    id: string,
+    patch: Partial<{
+      title: string;
+      summary: string | null;
+      activeTopic: string | null;
+      personalityMode: PersonalityMode;
+      language: SupportedLanguage;
+      memoryEnabled: boolean;
+    }>,
+    sessionId?: string
+  ): Promise<Conversation | null> {
+    const existing = await this.getConversation(id, sessionId);
+    if (!existing) return null;
+
+    const dbPatch: Record<string, unknown> = {};
+    if (patch.title !== undefined) dbPatch.title = patch.title;
+    if (patch.activeTopic !== undefined) dbPatch.active_topic = patch.activeTopic;
+    if (patch.personalityMode !== undefined) {
+      dbPatch.personality_mode = patch.personalityMode;
+    }
+    if (patch.language !== undefined) dbPatch.language = patch.language;
+    if (patch.memoryEnabled !== undefined) {
+      dbPatch.memory_enabled = patch.memoryEnabled;
+    }
+
+    if (Object.keys(dbPatch).length > 0) {
+      await this.client.from('conversations').update(dbPatch).eq('id', id);
+    }
+
+    if (patch.summary !== undefined) {
+      if (patch.summary === null) {
+        await this.client
+          .from('chat_history_summaries')
+          .delete()
+          .eq('conversation_id', id);
+      } else {
+        await this.client.from('chat_history_summaries').upsert(
+          {
+            conversation_id: id,
+            summary: patch.summary,
+            message_count: existing.messages.length,
+          },
+          { onConflict: 'conversation_id' }
+        );
+      }
+    }
+
+    const refreshed = await this.getConversation(id, sessionId);
+    return refreshed?.conversation ?? null;
+  }
+
+  public async clearConversation(
+    id: string,
+    sessionId?: string
+  ): Promise<Conversation | null> {
+    const existing = await this.getConversation(id, sessionId);
+    if (!existing) return null;
+
+    await this.client.from('messages').delete().eq('conversation_id', id);
+    await this.client
+      .from('chat_history_summaries')
+      .delete()
+      .eq('conversation_id', id);
+
+    return this.updateConversationMeta(
+      id,
+      { title: 'New Conversation', activeTopic: null, summary: null },
+      sessionId
+    );
   }
 
   public async appendMessage(msg: ChatMessage): Promise<ChatMessage> {
@@ -270,10 +626,14 @@ class SupabaseConversationStore implements ConversationStore {
       content: msg.content,
       detected_language: msg.detectedLanguage ?? null,
       effective_mode: msg.effectiveMode ?? null,
+      feedback: msg.feedback ?? null,
+      follow_up_suggestions: msg.followUpSuggestions ?? [],
+      regenerated_from_id: msg.regeneratedFromId ?? null,
       metadata: {
         intent: msg.intent,
         sources: msg.sources,
         ragDiagnostics: msg.ragDiagnostics,
+        followUpSuggestions: msg.followUpSuggestions,
         usage: msg.usage,
         model: msg.model,
         provider: msg.provider,
@@ -291,7 +651,34 @@ class SupabaseConversationStore implements ConversationStore {
     return msg;
   }
 
-  public async deleteConversation(id: string): Promise<boolean> {
+  public async setMessageFeedback(
+    conversationId: string,
+    messageId: string,
+    feedback: MessageFeedback | null,
+    sessionId?: string
+  ): Promise<ChatMessage | null> {
+    const conv = await this.getConversation(conversationId, sessionId);
+    if (!conv) return null;
+
+    const { data, error } = await this.client
+      .from('messages')
+      .update({ feedback })
+      .eq('id', messageId)
+      .eq('conversation_id', conversationId)
+      .select('*')
+      .maybeSingle();
+
+    if (error) throw new Error(`Supabase setMessageFeedback failed: ${error.message}`);
+    return data ? this.mapMessage(data as Record<string, unknown>) : null;
+  }
+
+  public async deleteConversation(
+    id: string,
+    sessionId?: string
+  ): Promise<boolean> {
+    const existing = await this.getConversation(id, sessionId);
+    if (!existing) return false;
+
     const { error, count } = await this.client
       .from('conversations')
       .delete({ count: 'exact' })
@@ -299,6 +686,73 @@ class SupabaseConversationStore implements ConversationStore {
 
     if (error) throw new Error(`Supabase deleteConversation failed: ${error.message}`);
     return (count ?? 0) > 0;
+  }
+
+  public async getVisitorMemory(sessionId: string): Promise<VisitorMemoryProfile> {
+    const { data } = await this.client
+      .from('visitor_memory_profiles')
+      .select('*')
+      .eq('session_id', sessionId)
+      .maybeSingle();
+
+    if (!data) return defaultVisitorMemory(sessionId);
+
+    return {
+      sessionId: String(data.session_id),
+      preferredMode: data.preferred_mode as PersonalityMode,
+      preferredLanguage: data.preferred_language as SupportedLanguage,
+      allowLongTermMemory: Boolean(data.allow_long_term_memory),
+      rememberedTopics: Array.isArray(data.remembered_topics)
+        ? (data.remembered_topics as string[])
+        : [],
+      notes: Array.isArray(data.notes) ? (data.notes as string[]) : [],
+      updatedAt: String(data.updated_at),
+    };
+  }
+
+  public async updateVisitorMemory(
+    sessionId: string,
+    patch: Partial<
+      Pick<
+        VisitorMemoryProfile,
+        | 'preferredMode'
+        | 'preferredLanguage'
+        | 'allowLongTermMemory'
+        | 'rememberedTopics'
+        | 'notes'
+      >
+    >
+  ): Promise<VisitorMemoryProfile> {
+    const current = await this.getVisitorMemory(sessionId);
+    const merged: VisitorMemoryProfile = {
+      ...current,
+      ...patch,
+      sessionId,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const { error } = await this.client.from('visitor_memory_profiles').upsert(
+      {
+        session_id: sessionId,
+        preferred_mode: merged.preferredMode,
+        preferred_language: merged.preferredLanguage,
+        allow_long_term_memory: merged.allowLongTermMemory,
+        remembered_topics: merged.rememberedTopics,
+        notes: merged.notes,
+      },
+      { onConflict: 'session_id' }
+    );
+
+    if (error) throw new Error(`Supabase updateVisitorMemory failed: ${error.message}`);
+    return merged;
+  }
+
+  public async clearVisitorMemory(sessionId: string): Promise<VisitorMemoryProfile> {
+    await this.client
+      .from('visitor_memory_profiles')
+      .delete()
+      .eq('session_id', sessionId);
+    return defaultVisitorMemory(sessionId);
   }
 }
 

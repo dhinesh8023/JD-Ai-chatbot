@@ -3,15 +3,18 @@ import { buildJDAISystemPrompt, type AIMessage } from '@jd-ai/ai-core';
 import type {
   ChatMessage,
   ChatResponse,
+  ChatStreamEvent,
   KnowledgeCategory,
   PersonalityMode,
   QuestionIntent,
   RagDiagnostics,
   SourceAttribution,
   SupportedLanguage,
+  VisitorMemoryProfile,
 } from '@jd-ai/shared';
 import { env } from '../config/env.js';
-import { runLLMInference } from './ai.service.js';
+import { AppError } from '../middleware/errorHandler.js';
+import { runLLMInference, runLLMInferenceStream } from './ai.service.js';
 import { getConversationStore } from './conversation-store.js';
 import { createEmbeddingService } from './document-pipeline.service.js';
 import { getKnowledgeStore } from './knowledge-store.js';
@@ -46,15 +49,22 @@ const THANGLISH_MARKERS = [
 
 const HINDI_ROMAN_MARKERS = ['kya', 'kaise', 'kaun', 'bhai', 'hai', 'hain', 'mera', 'unki'];
 
+const KNOWN_TOPIC_PATTERNS: Array<{ pattern: RegExp; topic: string }> = [
+  { pattern: /campus\s+lost\s+and\s+found(\s+2\.0)?/i, topic: 'Campus Lost and Found' },
+  { pattern: /jd-ai|personal\s+ai\s+twin/i, topic: 'JD-AI Personal AI Twin' },
+  { pattern: /careerpilot/i, topic: 'CareerPilot AI' },
+  { pattern: /drive\s+legal/i, topic: 'Drive Legal AI' },
+  { pattern: /vayalvetri/i, topic: 'VayalVetri AI' },
+  { pattern: /jayavel\s+business/i, topic: 'Jayavel Business Platform' },
+];
+
 export function detectQuestionLanguage(
   text: string,
   requested: SupportedLanguage = 'auto'
 ): Exclude<SupportedLanguage, 'auto'> {
   if (requested !== 'auto') return requested;
 
-  // Tamil Unicode block: U+0B80 - U+0BFF
   if (/[\u0B80-\u0BFF]/.test(text)) return 'ta';
-  // Devanagari Unicode block: U+0900 - U+097F
   if (/[\u0900-\u097F]/.test(text)) return 'hi';
 
   const words = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
@@ -75,8 +85,11 @@ export function classifyQuestionIntent(
   intent: QuestionIntent;
   targetCategories: KnowledgeCategory[];
   effectiveMode: Exclude<PersonalityMode, 'auto'>;
+  explicitTopic: string | null;
 } {
   const lower = text.toLowerCase().trim();
+  const matchedTopic =
+    KNOWN_TOPIC_PATTERNS.find((entry) => entry.pattern.test(text))?.topic ?? null;
 
   if (
     /^(hi|hello|hey|vanakkam|namaste|good morning|good evening|hii+)\b[!.\s]*$/i.test(
@@ -87,6 +100,7 @@ export function classifyQuestionIntent(
       intent: 'general_greeting',
       targetCategories: [],
       effectiveMode: 'personal',
+      explicitTopic: null,
     };
   }
 
@@ -95,6 +109,7 @@ export function classifyQuestionIntent(
       intent: 'academic_cgpa',
       targetCategories: ['academic_background', 'achievements'],
       effectiveMode: 'professional',
+      explicitTopic: matchedTopic ?? 'Academic Background & CGPA',
     };
   }
 
@@ -109,6 +124,7 @@ export function classifyQuestionIntent(
         'technical_skills',
       ],
       effectiveMode: 'professional',
+      explicitTopic: matchedTopic ?? 'Internships & Experience',
     };
   }
 
@@ -117,6 +133,7 @@ export function classifyQuestionIntent(
       intent: 'projects',
       targetCategories: ['projects', 'frameworks_and_libraries', 'technical_skills'],
       effectiveMode: 'professional',
+      explicitTopic: matchedTopic ?? 'Projects',
     };
   }
 
@@ -130,6 +147,7 @@ export function classifyQuestionIntent(
         'projects',
       ],
       effectiveMode: 'professional',
+      explicitTopic: matchedTopic,
     };
   }
 
@@ -138,6 +156,7 @@ export function classifyQuestionIntent(
       intent: 'career_goals',
       targetCategories: ['career_goals', 'personal_introduction'],
       effectiveMode: 'professional',
+      explicitTopic: 'Career Goals',
     };
   }
 
@@ -146,6 +165,7 @@ export function classifyQuestionIntent(
       intent: 'achievements_certs',
       targetCategories: ['certifications', 'achievements'],
       effectiveMode: 'professional',
+      explicitTopic: 'Certifications & Achievements',
     };
   }
 
@@ -154,6 +174,7 @@ export function classifyQuestionIntent(
       intent: 'hobbies_interests',
       targetCategories: ['hobbies_and_interests', 'personal_introduction'],
       effectiveMode: 'personal',
+      explicitTopic: 'Hobbies & Interests',
     };
   }
 
@@ -162,6 +183,7 @@ export function classifyQuestionIntent(
       intent: 'contact_links',
       targetCategories: ['portfolio_and_social_links', 'personal_introduction'],
       effectiveMode: 'professional',
+      explicitTopic: 'Portfolio & Social Links',
     };
   }
 
@@ -175,19 +197,21 @@ export function classifyQuestionIntent(
         'technical_skills',
       ],
       effectiveMode: 'professional',
+      explicitTopic: 'Dhinesh Jayavel Overview',
     };
   }
 
-  if (
-    history.length > 0 &&
-    /\b(more|that|it|those|these|stack|details|explain further|elaborate|tell me more)\b/.test(
+  const hasAnaphora =
+    /\b(that project|this project|that|this|it|its|more|details|explain more|tell me more|elaborate|technologies did he use|did he use)\b/i.test(
       lower
-    )
-  ) {
+    );
+
+  if (history.length > 0 && hasAnaphora) {
     return {
       intent: 'follow_up',
       targetCategories: [],
       effectiveMode: 'professional',
+      explicitTopic: matchedTopic,
     };
   }
 
@@ -195,23 +219,69 @@ export function classifyQuestionIntent(
     intent: 'general_query',
     targetCategories: [],
     effectiveMode: 'professional',
+    explicitTopic: matchedTopic,
   };
 }
 
-function buildContextualRetrievalQuery(
-  question: string,
-  intent: QuestionIntent,
-  history: ChatMessage[]
-): string {
-  if (intent !== 'follow_up' && question.trim().split(/\s+/).length >= 4) {
-    return question;
+function resolveConversationalContext(params: {
+  question: string;
+  intent: QuestionIntent;
+  explicitTopic: string | null;
+  priorTopic: string | null;
+  history: ChatMessage[];
+}) {
+  const lower = params.question.toLowerCase();
+  const usesAnaphora =
+    params.intent === 'follow_up' ||
+    /\b(that project|this project|that|this|it|its|he|his|him|explain more|tell me more|elaborate)\b/i.test(
+      lower
+    );
+
+  let inferredPreviousTopic = params.priorTopic;
+  if (!inferredPreviousTopic) {
+    for (let i = params.history.length - 1; i >= 0; i -= 1) {
+      const m = params.history[i]!;
+      const hit = KNOWN_TOPIC_PATTERNS.find((p) => p.pattern.test(m.content));
+      if (hit) {
+        inferredPreviousTopic = hit.topic;
+        break;
+      }
+      if (m.sources && m.sources.length > 0) {
+        inferredPreviousTopic = m.sources[0]!.title;
+        break;
+      }
+    }
   }
 
-  const lastUserTurn = [...history]
-    .reverse()
-    .find((m) => m.role === 'user')?.content;
+  const topicShifted = Boolean(
+    params.explicitTopic &&
+      inferredPreviousTopic &&
+      params.explicitTopic.toLowerCase() !== inferredPreviousTopic.toLowerCase()
+  );
 
-  return lastUserTurn ? `${lastUserTurn} ${question}` : question;
+  // If the question asks about technologies/details using "he"/"that project"/"it" without naming the project,
+  // carry over the prior active topic!
+  const activeTopic =
+    params.explicitTopic ?? (usesAnaphora ? inferredPreviousTopic : null);
+
+  let resolvedQuery = params.question;
+  if (usesAnaphora && activeTopic && !lower.includes(activeTopic.toLowerCase())) {
+    resolvedQuery = `${params.question} ${activeTopic}`;
+  } else if (
+    params.intent === 'follow_up' &&
+    params.history.length > 0
+  ) {
+    const lastUser = [...params.history].reverse().find((m) => m.role === 'user')?.content;
+    if (lastUser) {
+      resolvedQuery = `${lastUser} ${params.question}`;
+    }
+  }
+
+  return {
+    activeTopic,
+    topicShifted,
+    resolvedQuery,
+  };
 }
 
 function computeKeywordOverlap(
@@ -243,6 +313,8 @@ function computeKeywordOverlap(
     'about',
     'his',
     'her',
+    'him',
+    'he',
     'the',
     'and',
     'for',
@@ -251,7 +323,10 @@ function computeKeywordOverlap(
     'this',
     'that',
     'its',
+    'it',
     'more',
+    'use',
+    'used',
     ...(includeSubjectName ? [] : ['dhinesh', 'jayavel']),
   ]);
   const tokens = query
@@ -299,26 +374,138 @@ function detectConflicts(
   return { conflictDetected: false };
 }
 
+export function generateFollowUpSuggestions(params: {
+  intent: QuestionIntent;
+  activeTopic: string | null;
+  effectiveMode: Exclude<PersonalityMode, 'auto'>;
+  sources: SourceAttribution[];
+  groundingStatus: RagDiagnostics['groundingStatus'];
+}): string[] {
+  if (params.groundingStatus === 'unavailable') {
+    return [
+      'What technologies does Dhinesh specialize in?',
+      'Tell me about his verified projects.',
+      'What are Dhinesh Jayavel\'s career goals?',
+    ];
+  }
+
+  if (params.activeTopic === 'Campus Lost and Found' || params.intent === 'projects') {
+    const projectName =
+      params.activeTopic && params.activeTopic !== 'Projects'
+        ? params.activeTopic
+        : 'his main project';
+    return [
+      `Which technologies did he use in ${projectName}?`,
+      'What challenges or architecture decisions stood out in his projects?',
+      'What internships or practical experience does Dhinesh have?',
+    ];
+  }
+
+  if (params.intent === 'technical_skills') {
+    return [
+      'Tell me about a project where he applied these technologies.',
+      'What programming languages and frameworks does he use most?',
+      'Can you introduce Dhinesh to a technical recruiter?',
+    ];
+  }
+
+  if (params.intent === 'experience_internships') {
+    return [
+      'What projects has Dhinesh built alongside his internships?',
+      'What are his strongest technical skills?',
+      'What are his career goals?',
+    ];
+  }
+
+  if (params.effectiveMode === 'personal' || params.intent === 'hobbies_interests') {
+    return [
+      'What makes Dhinesh excited about building AI products?',
+      'Tell me about his hobbies and interests.',
+      'What projects has he built recently?',
+    ];
+  }
+
+  return [
+    'What technologies does Dhinesh know?',
+    'Tell me about his Campus Lost and Found project.',
+    'What are his career goals?',
+  ];
+}
+
+function buildRollingSummary(params: {
+  existingSummary: string | null;
+  userMessage: string;
+  activeTopic: string | null;
+  intent: QuestionIntent;
+  totalTurns: number;
+}): string {
+  const topics = new Set<string>();
+  if (params.existingSummary) {
+    const match = params.existingSummary.match(/Topics:\s*([^|]+)/i);
+    if (match?.[1]) {
+      match[1]
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .forEach((t) => topics.add(t));
+    }
+  }
+  if (params.activeTopic) topics.add(params.activeTopic);
+  else if (params.intent !== 'general_greeting') topics.add(params.intent);
+
+  const topicList = Array.from(topics).slice(-6).join(', ') || 'General';
+  const snippet =
+    params.userMessage.length > 75
+      ? `${params.userMessage.slice(0, 75)}...`
+      : params.userMessage;
+
+  return `Topics: ${topicList} | Turns: ${params.totalTurns} | Latest focus: "${snippet}"`;
+}
+
 export async function prepareRagContext(params: {
   message: string;
   mode: PersonalityMode;
   language: SupportedLanguage;
   history: ChatMessage[];
+  priorTopic?: string | null;
+  conversationSummary?: string | null;
+  visitorMemory?: VisitorMemoryProfile | null;
 }) {
-  // Step 2: Language Detection
-  const detectedLanguage = detectQuestionLanguage(params.message, params.language);
+  const effectiveRequestedLang =
+    params.language === 'auto' &&
+    params.visitorMemory?.allowLongTermMemory &&
+    params.visitorMemory.preferredLanguage !== 'auto'
+      ? params.visitorMemory.preferredLanguage
+      : params.language;
 
-  // Step 3: Intent Classification
+  const effectiveRequestedMode =
+    params.mode === 'auto' &&
+    params.visitorMemory?.allowLongTermMemory &&
+    params.visitorMemory.preferredMode !== 'auto'
+      ? params.visitorMemory.preferredMode
+      : params.mode;
+
+  // Step 2: Language Detection
+  const detectedLanguage = detectQuestionLanguage(
+    params.message,
+    effectiveRequestedLang
+  );
+
+  // Step 3: Intent & Explicit Topic Classification
   const classification = classifyQuestionIntent(params.message, params.history);
   const effectiveMode =
-    params.mode === 'auto' ? classification.effectiveMode : params.mode;
+    effectiveRequestedMode === 'auto'
+      ? classification.effectiveMode
+      : effectiveRequestedMode;
 
-  // Step 4: Contextualize Follow-up & Generate Query Embedding
-  const retrievalQuery = buildContextualRetrievalQuery(
-    params.message,
-    classification.intent,
-    params.history
-  );
+  // Step 4: Context Resolution (pronouns, follow-ups, topic shifts)
+  const contextResolved = resolveConversationalContext({
+    question: params.message,
+    intent: classification.intent,
+    explicitTopic: classification.explicitTopic,
+    priorTopic: params.priorTopic ?? null,
+    history: params.history,
+  });
 
   const blockedSummary = {
     unverifiedBlocked: 0,
@@ -327,10 +514,25 @@ export async function prepareRagContext(params: {
     privateBlocked: 0,
   };
 
+  const visitorMemoryNotes =
+    params.visitorMemory?.allowLongTermMemory
+      ? [
+          ...(params.visitorMemory.rememberedTopics.length > 0
+            ? [
+                `Previously explored topics: ${params.visitorMemory.rememberedTopics.join(', ')}`,
+              ]
+            : []),
+          ...params.visitorMemory.notes,
+        ]
+      : [];
+
   if (classification.intent === 'general_greeting') {
     const diagnostics: RagDiagnostics = {
       detectedLanguage,
       intent: classification.intent,
+      activeTopic: contextResolved.activeTopic,
+      topicShifted: contextResolved.topicShifted,
+      resolvedQuery: contextResolved.resolvedQuery,
       targetCategories: [],
       retrievedCount: 0,
       blockedSummary,
@@ -341,9 +543,12 @@ export async function prepareRagContext(params: {
 
     const systemPrompt = buildJDAISystemPrompt({
       mode: effectiveMode,
-      language: params.language,
+      language: effectiveRequestedLang,
       detectedLanguage,
       intent: classification.intent,
+      activeTopic: contextResolved.activeTopic,
+      conversationSummary: params.conversationSummary,
+      visitorMemoryNotes,
       groundingStatus: 'greeting',
       contextChunks: [],
     });
@@ -352,14 +557,24 @@ export async function prepareRagContext(params: {
       detectedLanguage,
       effectiveMode,
       intent: classification.intent,
+      activeTopic: contextResolved.activeTopic,
       diagnostics,
       systemPrompt,
+      followUpSuggestions: generateFollowUpSuggestions({
+        intent: classification.intent,
+        activeTopic: contextResolved.activeTopic,
+        effectiveMode,
+        sources: [],
+        groundingStatus: 'greeting',
+      }),
     };
   }
 
   const store = getKnowledgeStore();
   const embeddingService = createEmbeddingService();
-  const queryEmbedding = await embeddingService.embedText(retrievalQuery);
+  const queryEmbedding = await embeddingService.embedText(
+    contextResolved.resolvedQuery
+  );
 
   // Step 5: Semantic Search across stored vectors
   const candidates = await store.vectorSearch({
@@ -379,7 +594,7 @@ export async function prepareRagContext(params: {
     const isPubliclyAccessible = c.isPublic || c.allowPublicOverride;
 
     const kwScore = computeKeywordOverlap(
-      retrievalQuery,
+      contextResolved.resolvedQuery,
       `${c.title} ${c.content}`,
       classification.intent === 'identity_intro'
     );
@@ -390,7 +605,6 @@ export async function prepareRagContext(params: {
       Math.min(1, row.similarity * 0.55 + kwScore * 0.45 + categoryBoost).toFixed(4)
     );
 
-    // Track blocked sensitive/unverified matches that actually had lexical or semantic relevance
     const seemsRelevant =
       kwScore >= 0.25 || row.similarity >= Math.max(0.32, env.RAG_SIMILARITY_THRESHOLD);
 
@@ -410,7 +624,6 @@ export async function prepareRagContext(params: {
       continue;
     }
 
-    // Never pad context with unrelated documents
     const passesThreshold =
       kwScore >= 0.2 || row.similarity >= Math.max(0.32, env.RAG_SIMILARITY_THRESHOLD);
 
@@ -437,6 +650,9 @@ export async function prepareRagContext(params: {
         ? 'conflict_detected'
         : 'grounded';
 
+  const resolvedActiveTopic =
+    contextResolved.activeTopic ?? selected[0]?.chunk.title ?? null;
+
   const sources: SourceAttribution[] = selected.map((s, idx) => ({
     id: `S${idx + 1}`,
     title: s.chunk.title,
@@ -454,6 +670,9 @@ export async function prepareRagContext(params: {
   const diagnostics: RagDiagnostics = {
     detectedLanguage,
     intent: classification.intent,
+    activeTopic: resolvedActiveTopic,
+    topicShifted: contextResolved.topicShifted,
+    resolvedQuery: contextResolved.resolvedQuery,
     targetCategories: classification.targetCategories,
     retrievedCount: selected.length,
     blockedSummary,
@@ -465,9 +684,12 @@ export async function prepareRagContext(params: {
 
   const systemPrompt = buildJDAISystemPrompt({
     mode: effectiveMode,
-    language: params.language,
+    language: effectiveRequestedLang,
     detectedLanguage,
     intent: classification.intent,
+    activeTopic: resolvedActiveTopic,
+    conversationSummary: params.conversationSummary,
+    visitorMemoryNotes,
     groundingStatus,
     conflictSummary: conflict.conflictSummary,
     contextChunks: selected.map((s, idx) => ({
@@ -484,30 +706,172 @@ export async function prepareRagContext(params: {
     detectedLanguage,
     effectiveMode,
     intent: classification.intent,
+    activeTopic: resolvedActiveTopic,
     diagnostics,
     systemPrompt,
+    followUpSuggestions: generateFollowUpSuggestions({
+      intent: classification.intent,
+      activeTopic: resolvedActiveTopic,
+      effectiveMode,
+      sources,
+      groundingStatus,
+    }),
+  };
+}
+
+async function finalizeConversationTurn(params: {
+  conversationId?: string;
+  sessionId?: string;
+  userMessageText: string;
+  skipUserAppend?: boolean;
+  regeneratedFromId?: string | null;
+  mode: PersonalityMode;
+  language: SupportedLanguage;
+  rag: Awaited<ReturnType<typeof prepareRagContext>>;
+  inference: {
+    content: string;
+    model: string;
+    provider: string;
+    usage?: ChatMessage['usage'];
+  };
+  visitorMemory: VisitorMemoryProfile | null;
+}): Promise<ChatResponse> {
+  const convStore = getConversationStore();
+
+  const existing = params.conversationId
+    ? await convStore.getConversation(params.conversationId, params.sessionId)
+    : null;
+
+  const conversation = await convStore.ensureConversation({
+    conversationId: params.conversationId,
+    sessionId: params.sessionId,
+    title:
+      params.userMessageText.length > 42
+        ? `${params.userMessageText.slice(0, 42)}...`
+        : params.userMessageText,
+    mode: params.mode,
+    language: params.language,
+  });
+
+  if (!params.skipUserAppend) {
+    await convStore.appendMessage({
+      id: crypto.randomUUID(),
+      conversationId: conversation.id,
+      role: 'user',
+      content: params.userMessageText,
+      detectedLanguage: params.rag.detectedLanguage,
+      effectiveMode: params.rag.effectiveMode,
+      intent: params.rag.intent,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  const assistantMsg: ChatMessage = {
+    id: crypto.randomUUID(),
+    conversationId: conversation.id,
+    role: 'assistant',
+    content: params.inference.content,
+    detectedLanguage: params.rag.detectedLanguage,
+    effectiveMode: params.rag.effectiveMode,
+    intent: params.rag.intent,
+    sources: params.rag.diagnostics.sources,
+    ragDiagnostics: params.rag.diagnostics,
+    followUpSuggestions: params.rag.followUpSuggestions,
+    feedback: null,
+    regeneratedFromId: params.regeneratedFromId ?? null,
+    usage: params.inference.usage,
+    model: params.inference.model,
+    provider: params.inference.provider,
+    createdAt: new Date().toISOString(),
+  };
+
+  await convStore.appendMessage(assistantMsg);
+
+  const nextSummary =
+    conversation.memoryEnabled !== false
+      ? buildRollingSummary({
+          existingSummary: existing?.conversation.summary ?? null,
+          userMessage: params.userMessageText,
+          activeTopic: params.rag.activeTopic,
+          intent: params.rag.intent,
+          totalTurns: (existing?.messages.length ?? 0) + (params.skipUserAppend ? 1 : 2),
+        })
+      : null;
+
+  const updatedConv =
+    (await convStore.updateConversationMeta(
+      conversation.id,
+      {
+        summary: nextSummary,
+        activeTopic: params.rag.activeTopic,
+        personalityMode: params.mode,
+        language: params.language,
+      },
+      params.sessionId
+    )) ?? conversation;
+
+  // Update opt-in long-term visitor memory strictly separate from Dhinesh's KB
+  if (
+    params.sessionId &&
+    params.visitorMemory?.allowLongTermMemory &&
+    params.rag.activeTopic
+  ) {
+    const updatedTopics = Array.from(
+      new Set([...params.visitorMemory.rememberedTopics, params.rag.activeTopic])
+    ).slice(-10);
+    await convStore.updateVisitorMemory(params.sessionId, {
+      rememberedTopics: updatedTopics,
+      preferredMode: params.mode,
+      preferredLanguage: params.language,
+    });
+  }
+
+  return {
+    conversationId: updatedConv.id,
+    conversation: updatedConv,
+    message: assistantMsg,
+    detectedLanguage: params.rag.detectedLanguage,
+    effectiveMode: params.rag.effectiveMode,
+    intent: params.rag.intent,
+    sources: params.rag.diagnostics.sources,
+    followUpSuggestions: params.rag.followUpSuggestions,
+    ragDiagnostics: params.rag.diagnostics,
+    usage: params.inference.usage,
   };
 }
 
 export async function executeRagChat(params: {
   message: string;
   conversationId?: string;
+  sessionId?: string;
   mode: PersonalityMode;
   language: SupportedLanguage;
+  signal?: AbortSignal;
 }): Promise<ChatResponse> {
   const convStore = getConversationStore();
-
-  // Load prior conversation turns for contextual answers & follow-up resolution
   const existingDetail = params.conversationId
-    ? await convStore.getConversation(params.conversationId)
+    ? await convStore.getConversation(params.conversationId, params.sessionId)
     : null;
-  const history = existingDetail?.messages.slice(-8) ?? [];
+
+  const memoryEnabled = existingDetail?.conversation.memoryEnabled ?? true;
+  const history = memoryEnabled
+    ? existingDetail?.messages.slice(-8) ?? []
+    : [];
+
+  const visitorMemory = params.sessionId
+    ? await convStore.getVisitorMemory(params.sessionId)
+    : null;
 
   const rag = await prepareRagContext({
     message: params.message,
     mode: params.mode,
     language: params.language,
     history,
+    priorTopic: memoryEnabled ? existingDetail?.conversation.activeTopic : null,
+    conversationSummary: memoryEnabled
+      ? existingDetail?.conversation.summary
+      : null,
+    visitorMemory,
   });
 
   const llmMessages: AIMessage[] = [
@@ -521,69 +885,219 @@ export async function executeRagChat(params: {
     { role: 'user', content: params.message },
   ];
 
-  // Step 9 & 10: Call LLM Provider (attaches ragDiagnostics honestly if unconfigured)
   const inference = await runLLMInference({
     messages: llmMessages,
     mode: rag.effectiveMode,
     language: rag.detectedLanguage,
+    signal: params.signal,
     diagnosticContext: {
       ragDiagnostics: rag.diagnostics,
       detectedLanguage: rag.detectedLanguage,
       effectiveMode: rag.effectiveMode,
       intent: rag.intent,
+      followUpSuggestions: rag.followUpSuggestions,
     },
   });
 
-  // Step 12: Persist conversation & messages
-  const conversation = await convStore.ensureConversation({
+  return finalizeConversationTurn({
     conversationId: params.conversationId,
-    title:
-      params.message.length > 42
-        ? `${params.message.slice(0, 42)}...`
-        : params.message,
+    sessionId: params.sessionId,
+    userMessageText: params.message,
     mode: params.mode,
     language: params.language,
+    rag,
+    inference,
+    visitorMemory,
+  });
+}
+
+export async function executeRagChatStream(
+  params: {
+    message: string;
+    conversationId?: string;
+    sessionId?: string;
+    mode: PersonalityMode;
+    language: SupportedLanguage;
+    signal?: AbortSignal;
+  },
+  emit: (event: ChatStreamEvent) => void
+): Promise<void> {
+  const convStore = getConversationStore();
+  const existingDetail = params.conversationId
+    ? await convStore.getConversation(params.conversationId, params.sessionId)
+    : null;
+
+  const memoryEnabled = existingDetail?.conversation.memoryEnabled ?? true;
+  const history = memoryEnabled
+    ? existingDetail?.messages.slice(-8) ?? []
+    : [];
+
+  const visitorMemory = params.sessionId
+    ? await convStore.getVisitorMemory(params.sessionId)
+    : null;
+
+  const rag = await prepareRagContext({
+    message: params.message,
+    mode: params.mode,
+    language: params.language,
+    history,
+    priorTopic: memoryEnabled ? existingDetail?.conversation.activeTopic : null,
+    conversationSummary: memoryEnabled
+      ? existingDetail?.conversation.summary
+      : null,
+    visitorMemory,
   });
 
-  const nowUser = new Date().toISOString();
-  await convStore.appendMessage({
-    id: crypto.randomUUID(),
-    conversationId: conversation.id,
-    role: 'user',
-    content: params.message,
-    detectedLanguage: rag.detectedLanguage,
-    effectiveMode: rag.effectiveMode,
-    intent: rag.intent,
-    createdAt: nowUser,
-  });
-
-  const assistantMsg: ChatMessage = {
-    id: crypto.randomUUID(),
-    conversationId: conversation.id,
-    role: 'assistant',
-    content: inference.content,
+  emit({
+    type: 'meta',
+    conversationId: params.conversationId ?? 'pending',
     detectedLanguage: rag.detectedLanguage,
     effectiveMode: rag.effectiveMode,
     intent: rag.intent,
     sources: rag.diagnostics.sources,
     ragDiagnostics: rag.diagnostics,
-    usage: inference.usage,
-    model: inference.model,
-    provider: inference.provider,
-    createdAt: new Date().toISOString(),
-  };
+  });
 
-  await convStore.appendMessage(assistantMsg);
+  const llmMessages: AIMessage[] = [
+    { role: 'system', content: rag.systemPrompt },
+    ...history
+      .filter((m) => m.role === 'user' || m.role === 'assistant')
+      .map((m) => ({
+        role: m.role as 'user' | 'assistant',
+        content: m.content,
+      })),
+    { role: 'user', content: params.message },
+  ];
 
-  // Step 11: Return grounded response with source attribution
-  return {
-    conversationId: conversation.id,
-    message: assistantMsg,
-    detectedLanguage: rag.detectedLanguage,
-    effectiveMode: rag.effectiveMode,
-    intent: rag.intent,
-    sources: rag.diagnostics.sources,
-    ragDiagnostics: rag.diagnostics,
-    usage: inference.usage,
-  };
+  const inference = await runLLMInferenceStream(
+    {
+      messages: llmMessages,
+      mode: rag.effectiveMode,
+      language: rag.detectedLanguage,
+      signal: params.signal,
+      diagnosticContext: {
+        ragDiagnostics: rag.diagnostics,
+        detectedLanguage: rag.detectedLanguage,
+        effectiveMode: rag.effectiveMode,
+        intent: rag.intent,
+        followUpSuggestions: rag.followUpSuggestions,
+      },
+    },
+    (text) => emit({ type: 'delta', text })
+  );
+
+  const finalResponse = await finalizeConversationTurn({
+    conversationId: params.conversationId,
+    sessionId: params.sessionId,
+    userMessageText: params.message,
+    mode: params.mode,
+    language: params.language,
+    rag,
+    inference,
+    visitorMemory,
+  });
+
+  emit({ type: 'done', response: finalResponse });
+}
+
+export async function regenerateRagReply(params: {
+  conversationId: string;
+  assistantMessageId?: string;
+  sessionId?: string;
+  mode?: PersonalityMode;
+  language?: SupportedLanguage;
+  signal?: AbortSignal;
+}): Promise<ChatResponse> {
+  const convStore = getConversationStore();
+  const detail = await convStore.getConversation(
+    params.conversationId,
+    params.sessionId
+  );
+
+  if (!detail) {
+    throw new AppError('Conversation not found.', 404, 'CONVERSATION_NOT_FOUND');
+  }
+
+  const msgs = detail.messages;
+  let targetIdx = msgs.length - 1;
+  if (params.assistantMessageId) {
+    const idx = msgs.findIndex((m) => m.id === params.assistantMessageId);
+    if (idx >= 0) targetIdx = idx;
+  }
+
+  // Find the preceding user message
+  let userIdx = -1;
+  for (let i = targetIdx; i >= 0; i -= 1) {
+    if (msgs[i]?.role === 'user') {
+      userIdx = i;
+      break;
+    }
+  }
+
+  if (userIdx < 0) {
+    throw new AppError(
+      'No user prompt found in this conversation to regenerate.',
+      400,
+      'NO_USER_PROMPT_TO_REGENERATE'
+    );
+  }
+
+  const userPrompt = msgs[userIdx]!.content;
+  const priorHistory = msgs.slice(0, userIdx).slice(-8);
+  const mode = params.mode ?? detail.conversation.personalityMode;
+  const language = params.language ?? detail.conversation.language;
+
+  const visitorMemory = params.sessionId
+    ? await convStore.getVisitorMemory(params.sessionId)
+    : null;
+
+  const rag = await prepareRagContext({
+    message: userPrompt,
+    mode,
+    language,
+    history: priorHistory,
+    priorTopic: detail.conversation.activeTopic,
+    conversationSummary: detail.conversation.summary,
+    visitorMemory,
+  });
+
+  const llmMessages: AIMessage[] = [
+    { role: 'system', content: rag.systemPrompt },
+    ...priorHistory
+      .filter((m) => m.role === 'user' || m.role === 'assistant')
+      .map((m) => ({
+        role: m.role as 'user' | 'assistant',
+        content: m.content,
+      })),
+    { role: 'user', content: userPrompt },
+  ];
+
+  const inference = await runLLMInference({
+    messages: llmMessages,
+    mode: rag.effectiveMode,
+    language: rag.detectedLanguage,
+    signal: params.signal,
+    diagnosticContext: {
+      ragDiagnostics: rag.diagnostics,
+      detectedLanguage: rag.detectedLanguage,
+      effectiveMode: rag.effectiveMode,
+      intent: rag.intent,
+      followUpSuggestions: rag.followUpSuggestions,
+    },
+  });
+
+  return finalizeConversationTurn({
+    conversationId: detail.conversation.id,
+    sessionId: params.sessionId,
+    userMessageText: userPrompt,
+    skipUserAppend: true,
+    regeneratedFromId:
+      params.assistantMessageId ??
+      (msgs[targetIdx]?.role === 'assistant' ? msgs[targetIdx]?.id : null),
+    mode,
+    language,
+    rag,
+    inference,
+    visitorMemory,
+  });
 }
