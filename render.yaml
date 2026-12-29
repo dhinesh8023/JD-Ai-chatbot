@@ -1,0 +1,75 @@
+services:
+  - type: web
+    name: jd-ai-api
+    runtime: node
+    plan: free
+    region: singapore
+    autoDeploy: true
+    buildCommand: npm ci && npm run build:packages && npm run build:server && npm run build:widget
+    startCommand: npm run start --workspace=@jd-ai/server
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: NODE_VERSION
+        value: 20.18.0
+      - key: AI_PROVIDER
+        value: gemini
+      - key: AI_MODEL
+        value: gemini-2.5-flash
+      - key: EMBEDDING_PROVIDER
+        value: gemini
+      - key: EMBEDDING_MODEL
+        value: text-embedding-004
+      - key: AI_TIMEOUT_MS
+        value: 15000
+      - key: AI_MAX_RETRIES
+        value: 2
+      - key: AI_TEMPERATURE
+        value: 0.3
+      - key: AI_MAX_TOKENS
+        value: 1024
+      - key: RAG_SIMILARITY_THRESHOLD
+        value: 0.22
+      - key: RAG_TOP_K
+        value: 8
+      - key: EXTRA_LANGUAGES
+        value: te:Telugu,ml:Malayalam,kn:Kannada
+      - key: STT_PROVIDER
+        value: web-speech
+      - key: TTS_PROVIDER
+        value: web-speech
+      - key: SUPABASE_STORAGE_BUCKET
+        value: knowledge-documents
+      - key: RATE_LIMIT_WINDOW_MS
+        value: 900000
+      - key: RATE_LIMIT_MAX
+        value: 100
+      - key: ADMIN_SESSION_TTL_HOURS
+        value: 24
+      - key: WIDGET_RATE_LIMIT_MAX
+        value: 40
+      - key: CORS_ORIGINS
+        sync: false
+      - key: WIDGET_ALLOWED_ORIGINS
+        sync: false
+      - key: WIDGET_PUBLIC_KEYS
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_SESSION_SECRET
+        generateValue: true

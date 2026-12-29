@@ -89,8 +89,26 @@ function readScriptConfig(): JDAIWidgetOptions {
         .filter(Boolean)
     : undefined;
 
+  let inferredApiBase = '';
+  if (scriptEl?.src) {
+    try {
+      const scriptUrl = new URL(scriptEl.src, window.location.href);
+      // If script is served directly by JD-AI backend (/jd-ai-widget.js), default API calls to its origin
+      if (scriptUrl.port !== '5175') {
+        inferredApiBase = scriptUrl.origin;
+      }
+    } catch {
+      // ignore invalid script URL
+    }
+  }
+  if (!inferredApiBase) {
+    const isLocalHost =
+      window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    inferredApiBase = isLocalHost ? 'http://127.0.0.1:5000' : window.location.origin;
+  }
+
   return {
-    apiBase: (d?.apiBase ?? globalCfg.apiBase ?? 'http://127.0.0.1:5000').replace(/\/$/, ''),
+    apiBase: (d?.apiBase ?? globalCfg.apiBase ?? inferredApiBase).replace(/\/$/, ''),
     widgetKey: d?.widgetKey ?? globalCfg.widgetKey ?? 'jd-widget-demo',
     position:
       d?.position === 'bottom-left' || globalCfg.position === 'bottom-left'

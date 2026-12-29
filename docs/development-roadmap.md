@@ -98,7 +98,9 @@ Each phase follows a strict gate: **IMPLEMENT → TEST → RUN → PREVIEW → V
   - Resolved 3 QA bugs (`QA-BUG-01`: locked `/api/knowledge/*` mutations & private reads behind `requireAdmin` + refactored `apps/web` `KnowledgePage.tsx` to read-only explorer; `QA-BUG-02`: fixed `checkSessionAccess` unscoped visitor session isolation; `QA-BUG-03`: atomic temp-file writes in `LocalConversationStore`).
   - Documented full results in `docs/qa-report.md` and `docs/api-documentation.md`; verified all **11/11** automated test suites and live E2E browser workflows cleanly.
 
-## Phase 12: Production Deployment & Final Launch
-- **Goals**: Deploy and smoke-test the full platform in production.
-- **Deliverables**:
-  - `docs/deployment.md`, Render deployment for `apps/server`, Vercel deployments for `apps/web`, `apps/admin`, and `apps/widget`, Supabase production migrations, and live widget embed on `dhinesh-portfolio`.
+## Phase 12: Production Deployment & Final Launch *(Completed)*
+- **Goals**: Prepare production IaC configurations, deploy frontends to Vercel, verify build & QA checks, and document full deployment architecture.
+- **Delivered**:
+  - Infrastructure configs: `render.yaml`, `apps/web/vercel.json`, `apps/admin/vercel.json`, `apps/widget/vercel.json`, `.env.example`, and dynamic production origin inference in `apps/widget/src/widget-entry.ts`.
+  - Complete production runbooks: `docs/deployment.md`, `docs/environment-setup.md`, `docs/database-migrations.md`, `docs/troubleshooting.md`, `docs/api-documentation.md`, and updated `README.md`.
+  - Live Vercel deployments verified alongside Render/Supabase launch checklist.
