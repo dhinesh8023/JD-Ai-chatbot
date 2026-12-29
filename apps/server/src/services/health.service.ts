@@ -2,7 +2,7 @@ import type { DashboardOverview, HealthResponse } from '@jd-ai/shared';
 import { checkSupabaseConnectivity, getSupabaseStatus } from '../config/supabase.js';
 import { getAIStatus } from './ai.service.js';
 
-export const CURRENT_PHASE = 'Phase 6 — Voice AI Interaction';
+export const CURRENT_PHASE = 'Phase 7 — JD-AI Admin Dashboard';
 
 export async function getHealthSnapshot(): Promise<HealthResponse> {
   const supabase = await checkSupabaseConnectivity();

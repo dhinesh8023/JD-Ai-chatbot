@@ -1,8 +1,13 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
+import { getRuntimeConfig } from './services/runtime-config.service.js';
 
-const app = createApp();
+async function bootstrap() {
+  await getRuntimeConfig();
+  const app = createApp();
+  app.listen(env.PORT, () => {
+    console.log(`[JD-AI Server] Listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
+  });
+}
 
-app.listen(env.PORT, () => {
-  console.log(`[JD-AI Server] Listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
-});
+void bootstrap();

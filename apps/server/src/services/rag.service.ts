@@ -24,6 +24,7 @@ import { runLLMInference, runLLMInferenceStream } from './ai.service.js';
 import { getConversationStore } from './conversation-store.js';
 import { createEmbeddingService } from './document-pipeline.service.js';
 import { getKnowledgeStore } from './knowledge-store.js';
+import { getRuntimeConfigSync } from './runtime-config.service.js';
 
 const KNOWN_TOPIC_PATTERNS: Array<{ pattern: RegExp; topic: string }> = [
   { pattern: /campus\s+lost\s+and\s+found(\s+2\.0)?/i, topic: 'Campus Lost and Found' },
@@ -465,20 +466,27 @@ export async function prepareRagContext(params: {
   priorLanguage?: ConcreteLanguage | null;
   conversationSummary?: string | null;
   visitorMemory?: VisitorMemoryProfile | null;
+  includeUnverifiedPreview?: boolean;
+  customSystemPromptOverride?: string;
 }) {
+  const runtimeCfg = getRuntimeConfigSync();
   const effectiveRequestedLang =
     params.language === 'auto' &&
     params.visitorMemory?.allowLongTermMemory &&
     params.visitorMemory.preferredLanguage !== 'auto'
       ? params.visitorMemory.preferredLanguage
-      : params.language;
+      : params.language === 'auto' && runtimeCfg.language.defaultLanguage !== 'auto'
+        ? runtimeCfg.language.defaultLanguage
+        : params.language;
 
   const effectiveRequestedMode =
     params.mode === 'auto' &&
     params.visitorMemory?.allowLongTermMemory &&
     params.visitorMemory.preferredMode !== 'auto'
       ? params.visitorMemory.preferredMode
-      : params.mode;
+      : params.mode === 'auto' && runtimeCfg.personality.defaultMode !== 'auto'
+        ? runtimeCfg.personality.defaultMode
+        : params.mode;
 
   const fallbackPrevLang =
     params.priorLanguage ??
@@ -560,6 +568,9 @@ export async function prepareRagContext(params: {
       conversationSummary: params.conversationSummary,
       visitorMemoryNotes,
       groundingStatus: 'greeting',
+      customPersonaNotes: runtimeCfg.personality.customPersonaNotes,
+      systemPromptOverride:
+        params.customSystemPromptOverride ?? runtimeCfg.ai.systemPromptOverride,
       contextChunks: [],
     });
 
@@ -616,17 +627,18 @@ export async function prepareRagContext(params: {
       Math.min(1, row.similarity * 0.55 + kwScore * 0.45 + categoryBoost).toFixed(4)
     );
 
+    const threshold = runtimeCfg.rag.similarityThreshold;
     const seemsRelevant =
-      kwScore >= 0.25 || row.similarity >= Math.max(0.32, env.RAG_SIMILARITY_THRESHOLD);
+      kwScore >= 0.25 || row.similarity >= Math.max(0.32, threshold);
 
     if (!c.ragEnabled) continue;
 
-    if (!isPubliclyAccessible) {
+    if (!isPubliclyAccessible && !params.includeUnverifiedPreview) {
       if (seemsRelevant) blockedSummary.privateBlocked += 1;
       continue;
     }
 
-    if (!isVerified && !c.allowPublicOverride) {
+    if (!isVerified && !c.allowPublicOverride && !params.includeUnverifiedPreview) {
       if (seemsRelevant) {
         if (c.verificationStatus === 'unverified') blockedSummary.unverifiedBlocked += 1;
         else if (c.verificationStatus === 'outdated') blockedSummary.outdatedBlocked += 1;
@@ -640,10 +652,10 @@ export async function prepareRagContext(params: {
       classification.targetCategories[0] === c.category;
     const passesThreshold =
       kwScore >= 0.2 ||
-      row.similarity >= Math.max(0.32, env.RAG_SIMILARITY_THRESHOLD) ||
+      row.similarity >= Math.max(0.32, threshold) ||
       isPrimaryCategoryMatch;
 
-    if (!passesThreshold || (!isPrimaryCategoryMatch && relevance < env.RAG_SIMILARITY_THRESHOLD)) {
+    if (!passesThreshold || (!isPrimaryCategoryMatch && relevance < threshold)) {
       continue;
     }
 
@@ -651,7 +663,7 @@ export async function prepareRagContext(params: {
   }
 
   scored.sort((a, b) => b.relevance - a.relevance);
-  const selected = scored.slice(0, env.RAG_TOP_K);
+  const selected = scored.slice(0, runtimeCfg.rag.topK);
 
   // Step 8: Conflict Detection & Context Construction
   const conflict = detectConflicts(
@@ -712,6 +724,9 @@ export async function prepareRagContext(params: {
     visitorMemoryNotes,
     groundingStatus,
     conflictSummary: conflict.conflictSummary,
+    customPersonaNotes: runtimeCfg.personality.customPersonaNotes,
+    systemPromptOverride:
+      params.customSystemPromptOverride ?? runtimeCfg.ai.systemPromptOverride,
     contextChunks: selected.map((s, idx) => ({
       sourceLabel: `S${idx + 1}`,
       title: s.chunk.title,

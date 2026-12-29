@@ -17,7 +17,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(5000),
   CORS_ORIGINS: z
     .string()
-    .default('http://localhost:5173,http://127.0.0.1:5173'),
+    .default('http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174'),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
 
@@ -52,6 +52,12 @@ const envSchema = z.object({
   TTS_VOICE_ID: z.string().optional().default('alloy'),
   TTS_BASE_URL: z.string().optional().default('https://api.openai.com/v1'),
   TTS_API_KEY: z.string().optional().default(''),
+
+  ADMIN_EMAIL: z.string().email().default('admin@jd-ai.local'),
+  ADMIN_PASSWORD: z.string().optional().default(''),
+  ADMIN_PASSWORD_HASH: z.string().optional().default(''),
+  ADMIN_SESSION_SECRET: z.string().optional().default(''),
+  ADMIN_SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
 });
 
 const parsed = envSchema.safeParse(process.env);

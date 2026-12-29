@@ -14,6 +14,7 @@ import type {
 } from '@jd-ai/shared';
 import { env } from '../config/env.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { getRuntimeConfigSync } from './runtime-config.service.js';
 
 const registry = new AIProviderRegistry();
 
@@ -58,6 +59,10 @@ export function getAIStatus(): ServiceReadiness & {
   activeModel: string | null;
   providers: ReturnType<AIProviderRegistry['listStatuses']>;
 } {
+  const runtimeAi = getRuntimeConfigSync().ai;
+  if (registry.get(runtimeAi.provider)) {
+    registry.setActive(runtimeAi.provider);
+  }
   const active = registry.getActive();
   const providers = registry.listStatuses();
 
@@ -72,13 +77,15 @@ export function getAIStatus(): ServiceReadiness & {
     };
   }
 
+  const effectiveModel = runtimeAi.model.trim() || active.defaultModel;
+
   if (!active.isConfigured()) {
     return {
       configured: false,
       status: 'unconfigured',
-      details: `Active provider "${active.name}" (${active.defaultModel}) is awaiting an API key in backend .env. RAG retrieval, memory & safeguards are active.`,
+      details: `Active provider "${active.name}" (${effectiveModel}) is awaiting an API key in backend .env. RAG retrieval, memory & safeguards are active.`,
       activeProvider: active.name,
-      activeModel: active.defaultModel,
+      activeModel: effectiveModel,
       providers,
     };
   }
@@ -86,9 +93,9 @@ export function getAIStatus(): ServiceReadiness & {
   return {
     configured: true,
     status: 'ready',
-    details: `Provider "${active.name}" (${active.defaultModel}) active with RAG grounding & streaming.`,
+    details: `Provider "${active.name}" (${effectiveModel}) active with RAG grounding & streaming.`,
     activeProvider: active.name,
-    activeModel: active.defaultModel,
+    activeModel: effectiveModel,
     providers,
   };
 }
@@ -127,6 +134,10 @@ export async function runLLMInference(params: {
   signal?: AbortSignal;
   diagnosticContext?: unknown;
 }): Promise<AIGenerateResult> {
+  const runtimeAi = getRuntimeConfigSync().ai;
+  if (registry.get(runtimeAi.provider)) {
+    registry.setActive(runtimeAi.provider);
+  }
   const active = registry.getActive();
   if (!active) {
     throw new AppError('No AI provider registered on server.', 503, 'AI_PROVIDER_MISSING');
@@ -137,10 +148,11 @@ export async function runLLMInference(params: {
   try {
     const result = await active.generateText({
       messages: params.messages,
-      temperature: env.AI_TEMPERATURE,
-      maxTokens: env.AI_MAX_TOKENS,
-      timeoutMs: env.AI_TIMEOUT_MS,
-      maxRetries: env.AI_MAX_RETRIES,
+      model: runtimeAi.model.trim() || undefined,
+      temperature: runtimeAi.temperature,
+      maxTokens: runtimeAi.maxTokens,
+      timeoutMs: runtimeAi.timeoutMs,
+      maxRetries: runtimeAi.maxRetries,
       signal: params.signal,
       mode: params.mode,
       language: params.language,
@@ -162,6 +174,10 @@ export async function runLLMInferenceStream(
   },
   onDelta: (chunk: string) => void
 ): Promise<AIGenerateResult> {
+  const runtimeAi = getRuntimeConfigSync().ai;
+  if (registry.get(runtimeAi.provider)) {
+    registry.setActive(runtimeAi.provider);
+  }
   const active = registry.getActive();
   if (!active) {
     throw new AppError('No AI provider registered on server.', 503, 'AI_PROVIDER_MISSING');
@@ -174,10 +190,11 @@ export async function runLLMInferenceStream(
       ? await active.generateTextStream(
           {
             messages: params.messages,
-            temperature: env.AI_TEMPERATURE,
-            maxTokens: env.AI_MAX_TOKENS,
-            timeoutMs: env.AI_TIMEOUT_MS,
-            maxRetries: env.AI_MAX_RETRIES,
+            model: runtimeAi.model.trim() || undefined,
+            temperature: runtimeAi.temperature,
+            maxTokens: runtimeAi.maxTokens,
+            timeoutMs: runtimeAi.timeoutMs,
+            maxRetries: runtimeAi.maxRetries,
             signal: params.signal,
             mode: params.mode,
             language: params.language,
@@ -186,10 +203,11 @@ export async function runLLMInferenceStream(
         )
       : await active.generateText({
           messages: params.messages,
-          temperature: env.AI_TEMPERATURE,
-          maxTokens: env.AI_MAX_TOKENS,
-          timeoutMs: env.AI_TIMEOUT_MS,
-          maxRetries: env.AI_MAX_RETRIES,
+          model: runtimeAi.model.trim() || undefined,
+          temperature: runtimeAi.temperature,
+          maxTokens: runtimeAi.maxTokens,
+          timeoutMs: runtimeAi.timeoutMs,
+          maxRetries: runtimeAi.maxRetries,
           signal: params.signal,
           mode: params.mode,
           language: params.language,

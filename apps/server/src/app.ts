@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { corsMiddleware } from './middleware/cors.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { adminRouter } from './routes/admin.routes.js';
 import { avatarRouter } from './routes/avatar.routes.js';
 import { chatRouter } from './routes/chat.routes.js';
 import { dashboardRouter } from './routes/dashboard.routes.js';
@@ -50,6 +51,7 @@ export function createApp() {
   app.use('/api/dashboard', dashboardRouter);
   app.use('/api/knowledge', knowledgeRouter);
   app.use('/api/voice', voiceRouter);
+  app.use('/api/admin', adminRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

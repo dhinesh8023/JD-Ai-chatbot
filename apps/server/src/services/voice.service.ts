@@ -1,28 +1,30 @@
 import { SPEECH_LOCALES, type VoiceConfigResponse } from '@jd-ai/shared';
 import { env } from '../config/env.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { getRuntimeConfigSync } from './runtime-config.service.js';
 
 export function getVoiceConfig(): VoiceConfigResponse {
+  const voiceCfg = getRuntimeConfigSync().voice;
   const sttCloudConfigured =
-    env.STT_PROVIDER !== 'web-speech' &&
+    voiceCfg.sttProvider !== 'web-speech' &&
     Boolean(env.STT_API_KEY.trim() || env.OPENAI_API_KEY.trim());
 
   const ttsCloudConfigured =
-    env.TTS_PROVIDER !== 'web-speech' &&
+    voiceCfg.ttsProvider !== 'web-speech' &&
     Boolean(env.TTS_API_KEY.trim() || env.OPENAI_API_KEY.trim());
 
   return {
     phase: 'Phase 6 — Voice AI Interaction',
     stt: {
-      provider: env.STT_PROVIDER,
+      provider: voiceCfg.sttProvider,
       cloudConfigured: sttCloudConfigured,
-      model: env.STT_MODEL || 'whisper-1',
+      model: voiceCfg.sttModel || 'whisper-1',
       supportedLocales: SPEECH_LOCALES,
     },
     tts: {
-      provider: env.TTS_PROVIDER,
+      provider: voiceCfg.ttsProvider,
       cloudConfigured: ttsCloudConfigured,
-      model: env.TTS_MODEL || 'gpt-4o-mini-tts',
+      model: voiceCfg.ttsModel || 'gpt-4o-mini-tts',
     },
     limitations: [
       'Browser Web Speech STT/TTS works free with zero API keys, but depends on browser engine support and OS voice packs (Chromium/Edge best for ta-IN & en-IN).',
@@ -38,7 +40,8 @@ export async function transcribeAudioWithCloud(params: {
   mimetype: string;
   language?: string;
 }): Promise<{ text: string; provider: string; model: string }> {
-  if (env.STT_PROVIDER === 'web-speech') {
+  const voiceCfg = getRuntimeConfigSync().voice;
+  if (voiceCfg.sttProvider === 'web-speech') {
     throw new AppError(
       'Server-side STT is disabled because STT_PROVIDER is set to "web-speech". Use browser speech recognition or configure STT_PROVIDER=openai/groq.',
       503,
@@ -49,19 +52,21 @@ export async function transcribeAudioWithCloud(params: {
   const apiKey = env.STT_API_KEY.trim() || env.OPENAI_API_KEY.trim();
   if (!apiKey) {
     throw new AppError(
-      `Cloud STT provider "${env.STT_PROVIDER}" requires STT_API_KEY (or OPENAI_API_KEY) in backend .env.`,
+      `Cloud STT provider "${voiceCfg.sttProvider}" requires STT_API_KEY (or OPENAI_API_KEY) in backend .env.`,
       503,
       'STT_NOT_CONFIGURED'
     );
   }
 
   const baseUrl = (
-    env.STT_PROVIDER === 'groq' && !env.STT_BASE_URL
+    voiceCfg.sttProvider === 'groq' && !env.STT_BASE_URL
       ? 'https://api.groq.com/openai/v1'
       : env.STT_BASE_URL || 'https://api.openai.com/v1'
   ).replace(/\/$/, '');
 
-  const model = env.STT_MODEL || (env.STT_PROVIDER === 'groq' ? 'whisper-large-v3-turbo' : 'whisper-1');
+  const model =
+    voiceCfg.sttModel ||
+    (voiceCfg.sttProvider === 'groq' ? 'whisper-large-v3-turbo' : 'whisper-1');
 
   const form = new FormData();
   const blob = new Blob([new Uint8Array(params.buffer)], {
@@ -94,7 +99,7 @@ export async function transcribeAudioWithCloud(params: {
   const data = (await res.json()) as { text?: string };
   return {
     text: (data.text ?? '').trim(),
-    provider: env.STT_PROVIDER,
+    provider: voiceCfg.sttProvider,
     model,
   };
 }
@@ -104,7 +109,8 @@ export async function synthesizeSpeechWithCloud(params: {
   speed?: number;
   voiceId?: string;
 }): Promise<{ audioBuffer: Buffer; contentType: string; provider: string }> {
-  if (env.TTS_PROVIDER === 'web-speech') {
+  const voiceCfg = getRuntimeConfigSync().voice;
+  if (voiceCfg.ttsProvider === 'web-speech') {
     throw new AppError(
       'Server-side TTS is disabled because TTS_PROVIDER is set to "web-speech". Use browser SpeechSynthesis or configure TTS_PROVIDER=openai/elevenlabs.',
       503,
@@ -115,15 +121,15 @@ export async function synthesizeSpeechWithCloud(params: {
   const apiKey = env.TTS_API_KEY.trim() || env.OPENAI_API_KEY.trim();
   if (!apiKey) {
     throw new AppError(
-      `Cloud TTS provider "${env.TTS_PROVIDER}" requires TTS_API_KEY (or OPENAI_API_KEY) in backend .env.`,
+      `Cloud TTS provider "${voiceCfg.ttsProvider}" requires TTS_API_KEY (or OPENAI_API_KEY) in backend .env.`,
       503,
       'TTS_NOT_CONFIGURED'
     );
   }
 
-  const voice = params.voiceId?.trim() || env.TTS_VOICE_ID || 'alloy';
+  const voice = params.voiceId?.trim() || voiceCfg.ttsVoiceId || 'alloy';
 
-  if (env.TTS_PROVIDER === 'elevenlabs') {
+  if (voiceCfg.ttsProvider === 'elevenlabs') {
     const res = await fetch(
       `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}`,
       {
@@ -134,7 +140,7 @@ export async function synthesizeSpeechWithCloud(params: {
         },
         body: JSON.stringify({
           text: params.text,
-          model_id: env.TTS_MODEL || 'eleven_multilingual_v2',
+          model_id: voiceCfg.ttsModel || 'eleven_multilingual_v2',
         }),
         signal: AbortSignal.timeout(20_000),
       }
@@ -165,7 +171,7 @@ export async function synthesizeSpeechWithCloud(params: {
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: env.TTS_MODEL || 'gpt-4o-mini-tts',
+      model: voiceCfg.ttsModel || 'gpt-4o-mini-tts',
       input: params.text,
       voice,
       speed: params.speed ?? 1.0,

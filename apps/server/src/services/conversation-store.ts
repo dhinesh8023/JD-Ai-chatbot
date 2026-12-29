@@ -71,6 +71,11 @@ export interface ConversationStore {
     >
   ): Promise<VisitorMemoryProfile>;
   clearVisitorMemory(sessionId: string): Promise<VisitorMemoryProfile>;
+  getAdminSnapshot(): Promise<{
+    conversations: Conversation[];
+    messages: ChatMessage[];
+    visitorMemories: VisitorMemoryProfile[];
+  }>;
 }
 
 interface LocalConversationDb {
@@ -372,6 +377,21 @@ class LocalConversationStore implements ConversationStore {
       );
       return fresh;
     });
+  }
+
+  public async getAdminSnapshot(): Promise<{
+    conversations: Conversation[];
+    messages: ChatMessage[];
+    visitorMemories: VisitorMemoryProfile[];
+  }> {
+    const db = await this.readDb();
+    return {
+      conversations: [...db.conversations].sort((a, b) =>
+        b.updatedAt.localeCompare(a.updatedAt)
+      ),
+      messages: [...db.messages],
+      visitorMemories: [...db.visitorMemories],
+    };
   }
 }
 
@@ -756,6 +776,72 @@ class SupabaseConversationStore implements ConversationStore {
       .delete()
       .eq('session_id', sessionId);
     return defaultVisitorMemory(sessionId);
+  }
+
+  public async getAdminSnapshot(): Promise<{
+    conversations: Conversation[];
+    messages: ChatMessage[];
+    visitorMemories: VisitorMemoryProfile[];
+  }> {
+    const [convRes, msgRes, memRes] = await Promise.all([
+      this.client
+        .from('conversations')
+        .select('*')
+        .order('updated_at', { ascending: false })
+        .limit(200),
+      this.client
+        .from('messages')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(1000),
+      this.client.from('visitor_memory_profiles').select('*').limit(500),
+    ]);
+
+    const conversations: Conversation[] = (convRes.data ?? []).map((row) => ({
+      id: String(row.id),
+      title: String(row.title),
+      personalityMode: (row.personality_mode as PersonalityMode) ?? 'auto',
+      language: (row.language as SupportedLanguage) ?? 'auto',
+      lastDetectedLanguage: (row.last_detected_language as Conversation['lastDetectedLanguage']) ?? null,
+      visitorSessionId: row.visitor_session_id ? String(row.visitor_session_id) : null,
+      summary: row.summary ? String(row.summary) : null,
+      activeTopic: row.active_topic ? String(row.active_topic) : null,
+      memoryEnabled: row.memory_enabled !== false,
+      messageCount: Number(row.message_count ?? 0),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    }));
+
+    const messages: ChatMessage[] = (msgRes.data ?? []).map((row) => ({
+      id: String(row.id),
+      conversationId: String(row.conversation_id),
+      role: row.role as ChatMessage['role'],
+      content: String(row.content),
+      detectedLanguage: row.detected_language as ChatMessage['detectedLanguage'],
+      effectiveMode: row.effective_mode as ChatMessage['effectiveMode'],
+      intent: row.intent as ChatMessage['intent'],
+      sources: Array.isArray(row.sources) ? (row.sources as ChatMessage['sources']) : undefined,
+      feedback: (row.feedback as ChatMessage['feedback']) ?? null,
+      regeneratedFromId: row.regenerated_from_id ? String(row.regenerated_from_id) : null,
+      usage: (row.usage as ChatMessage['usage']) ?? undefined,
+      model: row.model ? String(row.model) : undefined,
+      provider: row.provider ? String(row.provider) : undefined,
+      createdAt: String(row.created_at),
+    }));
+
+    const visitorMemories: VisitorMemoryProfile[] = (memRes.data ?? []).map((row) => ({
+      sessionId: String(row.session_id),
+      preferredMode: (row.preferred_mode as PersonalityMode) ?? 'auto',
+      preferredLanguage: (row.preferred_language as SupportedLanguage) ?? 'auto',
+      allowLongTermMemory: Boolean(row.allow_long_term_memory),
+      rememberedTopics: Array.isArray(row.remembered_topics)
+        ? (row.remembered_topics as string[])
+        : [],
+      notes: Array.isArray(row.notes) ? (row.notes as string[]) : [],
+      updatedAt: String(row.updated_at),
+    }));
+
+    return { conversations, messages, visitorMemories };
   }
 }
 

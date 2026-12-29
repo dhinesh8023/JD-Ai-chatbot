@@ -10,6 +10,7 @@ JD-AI is an intelligent, full-stack Personal AI Twin representing **Dhinesh Jaya
 JD-AI/
 ├── apps/
 │   ├── web/                # React + TypeScript + Vite + Tailwind CSS public UI (:5173)
+│   ├── admin/              # Private authenticated JD-AI Admin Control Center (:5174)
 │   └── server/             # Node.js + Express + TypeScript centralized API (:5000)
 ├── packages/
 │   ├── shared/             # Shared TypeScript contracts (Chat, Avatar, User, Health)
@@ -115,6 +116,7 @@ npm run test:rag
 npm run test:memory
 npm run test:multilingual
 npm run test:voice
+npm run test:admin
 ```
 
 ---
@@ -157,7 +159,12 @@ npm run test:voice
 - **Text-to-Speech & Audio Controls (`VoicePlayerBar.tsx` + `/api/voice/tts`)**: Browser `SpeechSynthesis` and optional cloud TTS (`openai` / `elevenlabs`) with Play, Pause, Resume, Stop, speed control (`0.75x`–`1.5x`), voice profile selector, auto-speak toggle, and per-message `Read response aloud` controls.
 - **Avatar Synchronization & Provider Documentation**: Live `listening` sonar rings and `speaking` waveform visualizer in `AvatarStage.tsx`; pricing, setup, and limitations documented in [docs/voice-providers.md](./docs/voice-providers.md).
 
+### Completed in Phase 7
+- **Private Admin Dashboard (`apps/admin` on `:5174`)**: Authenticated administrator console covering **Overview**, **AI Testing Playground**, **Conversations**, **Visitor Analytics**, **Personal Information**, **Knowledge Base**, **Documents**, **Education**, **Technical Skills**, **Projects**, **Internships**, **Achievements**, **AI Personality Settings**, **AI Model Settings**, **Voice Settings**, **Language Settings**, and **Security Settings**.
+- **Hardened Admin Auth & Security (`admin-auth.service.ts`, `adminAuth.ts`, `0005_admin_dashboard_and_security.sql`)**: Salted `scrypt` password hashing, HMAC-signed HttpOnly cookies + Bearer sessions, brute-force lockouts, zero public registration (`403 ADMIN_REGISTRATION_DISABLED`), session revocation, password rotation, and security audit logging.
+- **Live Runtime Configuration & AI Playground (`runtime-config.service.ts`, `admin-data.service.ts`)**: Live provider/model/temperature/token/RAG/personality/voice/language updates applied directly to backend inference without leaking API keys, plus side-by-side Personal vs. Professional RAG & multilingual testing.
+
 ### Pending (Upcoming Phases)
 - **3D Avatar Upgrade**: Three.js `.glb` + Real-Photo asset rendering upgrade (`apps/web`)
-- **Phase 7–8**: Separate Private Admin Dashboard (`apps/admin`) & Embeddable Widget (`apps/widget`)
+- **Phase 8**: Embeddable Chatbot Widget (`apps/widget`)
 - **Phase 9–12**: Security hardening, UI/UX polish, full QA, and production deployment

@@ -29,6 +29,8 @@ export function buildJDAISystemPrompt(params: {
   visitorMemoryNotes?: string[];
   groundingStatus?: 'grounded' | 'unavailable' | 'greeting' | 'conflict_detected';
   conflictSummary?: string;
+  customPersonaNotes?: string;
+  systemPromptOverride?: string;
   contextChunks?: PromptContextChunk[];
 }): string {
   const {
@@ -43,6 +45,8 @@ export function buildJDAISystemPrompt(params: {
     visitorMemoryNotes = [],
     groundingStatus = 'grounded',
     conflictSummary,
+    customPersonaNotes,
+    systemPromptOverride,
     contextChunks = [],
   } = params;
 
@@ -111,6 +115,12 @@ Detected Visitor Intent: ${intent}.`,
 10. Never treat visitor conversation memory or preferences as verified facts about Dhinesh Jayavel, and avoid unnecessary repetition.`,
     modeInstruction,
     languageInstruction,
+    ...(systemPromptOverride?.trim()
+      ? [`ADMIN SYSTEM PROMPT DIRECTIVE:\n${systemPromptOverride.trim()}`]
+      : []),
+    ...(customPersonaNotes?.trim()
+      ? [`ADMIN PERSONA NOTES:\n${customPersonaNotes.trim()}`]
+      : []),
     ...(memoryBlocks.length > 0
       ? [`=== CONVERSATION MEMORY (SHORT-TERM & SESSION ONLY) ===\n${memoryBlocks.join('\n')}`]
       : []),
