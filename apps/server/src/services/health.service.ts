@@ -1,12 +1,14 @@
 import type { DashboardOverview, HealthResponse } from '@jd-ai/shared';
 import { checkSupabaseConnectivity, getSupabaseStatus } from '../config/supabase.js';
 import { getAIStatus } from './ai.service.js';
+import { getMonitoringMetricsSummary } from './monitoring.service.js';
 
-export const CURRENT_PHASE = 'Phase 8 — Embeddable JD-AI Widget';
+export const CURRENT_PHASE = 'Phase 9 — Security & Performance Optimization';
 
 export async function getHealthSnapshot(): Promise<HealthResponse> {
   const supabase = await checkSupabaseConnectivity();
   const ai = getAIStatus();
+  const monitoring = getMonitoringMetricsSummary();
 
   return {
     status: 'ok',
@@ -23,6 +25,7 @@ export async function getHealthSnapshot(): Promise<HealthResponse> {
         details: ai.details,
       },
     },
+    monitoring,
   };
 }
 

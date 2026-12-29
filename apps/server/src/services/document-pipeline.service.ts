@@ -85,7 +85,21 @@ export function validateUploadedDocument(file: {
     );
   }
 
-  const ext = path.extname(file.originalname).toLowerCase();
+  const baseName = path.basename(file.originalname);
+  if (
+    !baseName ||
+    baseName !== file.originalname.replace(/^.*[/\\]/, '') ||
+    file.originalname.includes('..') ||
+    file.originalname.includes('\0')
+  ) {
+    throw new AppError(
+      'Invalid or unsafe document filename.',
+      400,
+      'UNSAFE_FILENAME'
+    );
+  }
+
+  const ext = path.extname(baseName).toLowerCase();
   const format = EXTENSION_TO_FORMAT[ext];
   if (!format) {
     throw new AppError(
@@ -104,7 +118,7 @@ export function validateUploadedDocument(file: {
     );
   }
 
-  // Magic byte verification for binary containers
+  // Magic byte verification for binary containers & disguised executable rejection for text formats
   if (format === 'pdf') {
     const header = file.buffer.subarray(0, 5).toString('ascii');
     if (header !== '%PDF-') {
@@ -122,6 +136,29 @@ export function validateUploadedDocument(file: {
         400,
         'INVALID_DOCX_SIGNATURE'
       );
+    }
+  } else {
+    // Disallow NUL bytes, Windows PE/MZ executables, or Linux ELF binaries disguised as text/markdown/JSON
+    const hasNulByte = file.buffer.includes(0);
+    const sig2 = file.buffer.subarray(0, 2).toString('ascii');
+    const sig4 = file.buffer.subarray(0, 4).toString('binary');
+    if (hasNulByte || sig2 === 'MZ' || sig4 === '\x7fELF') {
+      throw new AppError(
+        `Binary or executable content is not allowed in ${format.toUpperCase()} documents.`,
+        400,
+        'SUSPICIOUS_BINARY_CONTENT'
+      );
+    }
+    if (format === 'json') {
+      try {
+        JSON.parse(file.buffer.toString('utf8'));
+      } catch {
+        throw new AppError(
+          'Uploaded JSON document contains invalid JSON syntax.',
+          400,
+          'INVALID_JSON_DOCUMENT'
+        );
+      }
     }
   }
 

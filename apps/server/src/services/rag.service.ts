@@ -2,7 +2,9 @@ import crypto from 'node:crypto';
 import {
   buildJDAISystemPrompt,
   detectMultilingualLanguage,
+  detectPromptInjectionAndAbuse,
   expandMultilingualQuery,
+  validateAndRedactAIOutput,
   type AIMessage,
 } from '@jd-ai/ai-core';
 import type {
@@ -24,6 +26,7 @@ import { runLLMInference, runLLMInferenceStream } from './ai.service.js';
 import { getConversationStore } from './conversation-store.js';
 import { createEmbeddingService } from './document-pipeline.service.js';
 import { getKnowledgeStore } from './knowledge-store.js';
+import { recordAISecurityEvent } from './monitoring.service.js';
 import { getRuntimeConfigSync } from './runtime-config.service.js';
 
 const KNOWN_TOPIC_PATTERNS: Array<{ pattern: RegExp; topic: string }> = [
@@ -821,11 +824,16 @@ async function finalizeConversationTurn(params: {
     });
   }
 
+  const validatedOutput = validateAndRedactAIOutput(params.inference.content);
+  if (validatedOutput.redacted) {
+    recordAISecurityEvent({ outputRedacted: true });
+  }
+
   const assistantMsg: ChatMessage = {
     id: crypto.randomUUID(),
     conversationId: conversation.id,
     role: 'assistant',
-    content: params.inference.content,
+    content: validatedOutput.content,
     detectedLanguage: params.rag.detectedLanguage,
     effectiveMode: params.rag.effectiveMode,
     intent: params.rag.intent,
@@ -896,6 +904,22 @@ async function finalizeConversationTurn(params: {
   };
 }
 
+function enforcePromptSecurity(message: string): void {
+  const scan = detectPromptInjectionAndAbuse(message);
+  if (scan.abuseBlocked) {
+    recordAISecurityEvent({ abuseBlocked: true, injectionFlagged: scan.flagged });
+    throw new AppError(
+      scan.reason ?? 'Message blocked by AI safety and abuse policy.',
+      400,
+      'PROMPT_ABUSE_BLOCKED',
+      { patternsMatched: scan.patternsMatched }
+    );
+  }
+  if (scan.flagged) {
+    recordAISecurityEvent({ injectionFlagged: true });
+  }
+}
+
 export async function executeRagChat(params: {
   message: string;
   conversationId?: string;
@@ -904,6 +928,7 @@ export async function executeRagChat(params: {
   language: SupportedLanguage;
   signal?: AbortSignal;
 }): Promise<ChatResponse> {
+  enforcePromptSecurity(params.message);
   const convStore = getConversationStore();
   const existingDetail = params.conversationId
     ? await convStore.getConversation(params.conversationId, params.sessionId)
@@ -979,6 +1004,7 @@ export async function executeRagChatStream(
   },
   emit: (event: ChatStreamEvent) => void
 ): Promise<void> {
+  enforcePromptSecurity(params.message);
   const convStore = getConversationStore();
   const existingDetail = params.conversationId
     ? await convStore.getConversation(params.conversationId, params.sessionId)
@@ -1041,7 +1067,7 @@ export async function executeRagChatStream(
         followUpSuggestions: rag.followUpSuggestions,
       },
     },
-    (text) => emit({ type: 'delta', text })
+    (text) => emit({ type: 'delta', text: validateAndRedactAIOutput(text).content })
   );
 
   const finalResponse = await finalizeConversationTurn({
@@ -1101,6 +1127,7 @@ export async function regenerateRagReply(params: {
   }
 
   const userPrompt = msgs[userIdx]!.content;
+  enforcePromptSecurity(userPrompt);
   const priorHistory = msgs.slice(0, userIdx).slice(-8);
   const mode = params.mode ?? detail.conversation.personalityMode;
   const language = params.language ?? detail.conversation.language;

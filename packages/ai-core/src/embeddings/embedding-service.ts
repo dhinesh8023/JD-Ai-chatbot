@@ -77,10 +77,33 @@ export function cosineSimilarity(a: number[], b: number[]): number {
 }
 
 export class EmbeddingService {
+  private static readonly MAX_CACHE_ENTRIES = 250;
+  private static readonly CACHE_TTL_MS = 10 * 60_000;
+  private static readonly cache = new Map<
+    string,
+    { result: EmbeddingResult; expiresAt: number }
+  >();
+  private static cacheHits = 0;
+  private static cacheMisses = 0;
+
   private readonly preferredProvider: 'gemini' | 'openai' | 'local';
   private readonly geminiApiKey?: string;
   private readonly openaiApiKey?: string;
   private readonly model?: string;
+
+  public static getCacheStats() {
+    return {
+      size: EmbeddingService.cache.size,
+      maxEntries: EmbeddingService.MAX_CACHE_ENTRIES,
+      ttlMs: EmbeddingService.CACHE_TTL_MS,
+      hits: EmbeddingService.cacheHits,
+      misses: EmbeddingService.cacheMisses,
+    };
+  }
+
+  public static clearCache() {
+    EmbeddingService.cache.clear();
+  }
 
   constructor(config: EmbeddingServiceConfig = {}) {
     this.preferredProvider = config.preferredProvider ?? 'gemini';
@@ -123,7 +146,34 @@ export class EmbeddingService {
 
   public async embedText(text: string): Promise<EmbeddingResult> {
     const info = this.getActiveProviderInfo();
+    const cacheKey = `${info.provider}:${info.model}:${text.trim().toLowerCase()}`;
+    const now = Date.now();
+    const cached = EmbeddingService.cache.get(cacheKey);
+    if (cached && cached.expiresAt > now) {
+      EmbeddingService.cacheHits += 1;
+      // Refresh LRU insertion order
+      EmbeddingService.cache.delete(cacheKey);
+      EmbeddingService.cache.set(cacheKey, cached);
+      return cached.result;
+    }
 
+    EmbeddingService.cacheMisses += 1;
+    const computed = await this.computeEmbedding(text, info);
+    if (EmbeddingService.cache.size >= EmbeddingService.MAX_CACHE_ENTRIES) {
+      const oldestKey = EmbeddingService.cache.keys().next().value;
+      if (oldestKey !== undefined) EmbeddingService.cache.delete(oldestKey);
+    }
+    EmbeddingService.cache.set(cacheKey, {
+      result: computed,
+      expiresAt: now + EmbeddingService.CACHE_TTL_MS,
+    });
+    return computed;
+  }
+
+  private async computeEmbedding(
+    text: string,
+    info: { provider: string; model: string; isSemanticModel: boolean }
+  ): Promise<EmbeddingResult> {
     if (info.provider === 'gemini' && this.geminiApiKey) {
       const modelId = info.model.startsWith('models/') ? info.model : `models/${info.model}`;
       const res = await fetch(

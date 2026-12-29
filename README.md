@@ -120,6 +120,7 @@ npm run test:voice
 npm run test:admin
 npm run test:widget
 npm run test:gemini
+npm run test:security
 ```
 
 ---
@@ -177,6 +178,12 @@ npm run test:gemini
 - **Verified Project Repositories & Deployments**: Seeds **Study Material** (`Study-Material` / `study-material-6gje.vercel.app`), **Internship Mini Builds** (`Intern_2`), **Campus-L-T** (`Campus-L-T` / `campus-l-t-liard.vercel.app`), **Jayavel Event Decorators** (`Jayavel-event-decorators`), and **Drive with Legal AI** (`Drive-with-Legal-using-AI` / `drive-legal-ai-gray.vercel.app`).
 - **Flexible Project Documentation Schema (`ProjectKnowledgeProfile`)**: Allows Dhinesh to add detailed problem statements, architecture, databases, features, contributions, and challenges anytime via Admin UI or API without modifying code; Gemini strictly avoids fabricating unprovided project fields.
 
+### Completed in Phase 9
+- **Backend Transport & Request Hardening**: Recursive XSS/control-byte/prototype-pollution sanitization (`sanitize.ts`), Helmet CSP/frameguard/referrer headers, strict CORS (`403` deny), tiered rate limits (`/api/admin/auth/login` `30/15m`, `/api/chat` `120/15m`), atomic `admin-db.json` file writes (`admin-auth.service.ts`), and credential-redacted error responses without production stack exposure (`errorHandler.ts`).
+- **Supabase RLS & Storage Lockdown (`0006_security_rls_and_storage_hardening.sql`)**: Revoked `match_knowledge_chunks` RPC from `PUBLIC`/`anon`/`authenticated` (restricted to `service_role`), locked `knowledge-documents` Storage bucket to `public = FALSE`, and added composite query indexes.
+- **AI Prompt Injection & Upload Security**: `ai-guard.ts` (`detectPromptInjectionAndAbuse`, `sanitizeRetrievedContext`, `validateAndRedactAIOutput`) + System Prompt Rule 14 + `document-pipeline.service.ts` checks blocking path-traversal names, disguised PE/ELF/NUL-byte payloads, and malformed JSON.
+- **Performance, Pagination, Monitoring & Backups**: LRU+TTL `EmbeddingService` cache, endpoint pagination across conversations/items/documents, `Cache-Control` policies, `React.lazy` route splitting + Vite `manualChunks` (`apps/web` main chunk reduced from `592.76 kB` to `285.37 kB`), live `/api/admin/monitoring`, and secret-free `/api/admin/backup/export`. See [docs/security-and-performance-report.md](./docs/security-and-performance-report.md).
+
 ### Pending (Upcoming Phases)
 - **3D Avatar Upgrade**: Three.js `.glb` + Real-Photo asset rendering upgrade (`apps/web`)
-- **Phase 9–12**: Security hardening, UI/UX polish, full QA, and production deployment
+- **Phase 10–12**: UI/UX polish, full QA, and production deployment

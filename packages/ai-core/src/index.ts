@@ -6,3 +6,4 @@ export * from './prompts/system-prompt.js';
 export * from './knowledge/text-processor.js';
 export * from './embeddings/embedding-service.js';
 export * from './multilingual/language-engine.js';
+export * from './security/ai-guard.js';

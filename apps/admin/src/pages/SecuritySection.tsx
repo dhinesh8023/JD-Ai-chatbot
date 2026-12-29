@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Key, Lock, ShieldCheck, Trash2 } from 'lucide-react';
+import { Activity, Download, Key, Lock, ShieldCheck, Trash2 } from 'lucide-react';
 import type {
   AdminAuditEntry,
   AdminSessionInfo,
@@ -8,10 +8,15 @@ import type {
 import { Badge, Button, Card, ErrorBanner, LoadingSpinner } from '@jd-ai/ui';
 import { adminApi, AdminApiError } from '../services/adminApi';
 
+type MonitoringData = Awaited<ReturnType<typeof adminApi.getMonitoring>>;
+
 export function SecuritySection() {
   const [sessions, setSessions] = useState<AdminSessionInfo[]>([]);
   const [auditLogs, setAuditLogs] = useState<AdminAuditEntry[]>([]);
   const [config, setConfig] = useState<AdminSystemConfig | null>(null);
+  const [monitoring, setMonitoring] = useState<MonitoringData | null>(null);
+  const [backupStatus, setBackupStatus] = useState<string | null>(null);
+  const [exportingBackup, setExportingBackup] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,14 +28,16 @@ export function SecuritySection() {
     setLoading(true);
     setError(null);
     try {
-      const [sessRes, logsRes, cfgRes] = await Promise.all([
+      const [sessRes, logsRes, cfgRes, monRes] = await Promise.all([
         adminApi.listSessions(),
         adminApi.listAuditLogs(30),
         adminApi.getConfig(),
+        adminApi.getMonitoring(),
       ]);
       setSessions(sessRes.sessions);
       setAuditLogs(logsRes.logs);
       setConfig(cfgRes);
+      setMonitoring(monRes);
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : 'Failed to load security data.');
     } finally {
@@ -41,6 +48,34 @@ export function SecuritySection() {
   useEffect(() => {
     void loadAll();
   }, []);
+
+  const handleExportBackup = async () => {
+    setExportingBackup(true);
+    setBackupStatus(null);
+    setError(null);
+    try {
+      const snapshot = await adminApi.exportBackup();
+      const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `jd-ai-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setBackupStatus(
+        `Exported ${snapshot.counts.knowledgeItems} knowledge items, ${snapshot.counts.documents} docs, ${snapshot.counts.conversations} threads (secrets excluded).`
+      );
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof AdminApiError ? err.message : 'Backup export failed.');
+    } finally {
+      setExportingBackup(false);
+    }
+  };
 
   const handlePasswordChange = async (event: FormEvent) => {
     event.preventDefault();
@@ -172,6 +207,62 @@ export function SecuritySection() {
           </div>
         </Card>
       </div>
+
+      <Card className="p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Activity className="h-5 w-5 text-fuchsia-400" />
+            <div>
+              <h3 className="font-display text-base font-semibold text-white">
+                System Monitoring, AI Guardrails &amp; Sanitized Backup
+              </h3>
+              <p className="text-xs text-zinc-400">
+                Real-time request latency, prompt-injection defense counters, embedding cache hits, and secret-free JSON backup.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => void handleExportBackup()}
+            disabled={exportingBackup}
+          >
+            <Download className="h-3.5 w-3.5" />
+            {exportingBackup ? 'Exporting...' : 'Export JSON Backup'}
+          </Button>
+        </div>
+
+        {backupStatus ? <Badge tone="emerald">{backupStatus}</Badge> : null}
+
+        {monitoring ? (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+              <p className="text-zinc-400">API Requests / Avg Latency</p>
+              <p className="mt-1 text-base font-semibold text-white">
+                {monitoring.requests.total} • {monitoring.requests.avgLatencyMs}ms
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+              <p className="text-zinc-400">Embedding Cache (Hits/Size)</p>
+              <p className="mt-1 text-base font-semibold text-emerald-300">
+                {monitoring.embeddingCache.hits} hits / {monitoring.embeddingCache.size}
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+              <p className="text-zinc-400">AI Abuse / Injection Blocked</p>
+              <p className="mt-1 text-base font-semibold text-fuchsia-300">
+                {monitoring.ai.blockedAbuseRequests} blocked / {monitoring.ai.flaggedInjectionAttempts} flagged
+              </p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+              <p className="text-zinc-400">5xx Errors / Outputs Redacted</p>
+              <p className="mt-1 text-base font-semibold text-amber-300">
+                {monitoring.requests.serverErrors5xx} err / {monitoring.ai.redactedOutputs} redacted
+              </p>
+            </div>
+          </div>
+        ) : null}
+      </Card>
 
       <Card className="p-4 sm:p-5 space-y-3">
         <h3 className="font-display text-base font-semibold text-white">

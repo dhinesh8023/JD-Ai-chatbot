@@ -27,9 +27,14 @@ import {
 } from '../services/admin-data.service.js';
 import { getConversationStore } from '../services/conversation-store.js';
 import {
+  exportSanitizedBackupSnapshot,
+  getMonitoringSnapshot,
+} from '../services/monitoring.service.js';
+import {
   getRuntimeConfig,
   updateRuntimeConfig,
 } from '../services/runtime-config.service.js';
+import { paginateArray, parsePaginationQuery } from '../utils/pagination.js';
 
 export const adminRouter = Router();
 
@@ -291,8 +296,45 @@ adminRouter.patch(
 adminRouter.get('/conversations', async (req, res, next) => {
   try {
     const q = typeof req.query.q === 'string' ? req.query.q : undefined;
-    const conversations = await listAdminConversations(q);
-    res.status(200).json({ conversations });
+    const { page, limit } = parsePaginationQuery(
+      req.query as Record<string, unknown>,
+      50,
+      150
+    );
+    const allConversations = await listAdminConversations(q);
+    const paginated = paginateArray(allConversations, page, limit);
+    res.status(200).json({
+      conversations: paginated.items,
+      pagination: paginated.pagination,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/monitoring', async (_req, res, next) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const snapshot = await getMonitoringSnapshot();
+    res.status(200).json(snapshot);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/backup/export', async (req: AdminAuthenticatedRequest, res, next) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const backup = await exportSanitizedBackupSnapshot();
+    await recordAuditEvent({
+      adminId: req.admin!.id,
+      adminEmail: req.admin!.email,
+      action: 'backup_exported',
+      resource: 'system_backup',
+      ipAddress: req.ip || 'unknown',
+      metadata: backup.counts,
+    });
+    res.status(200).json(backup);
   } catch (err) {
     next(err);
   }

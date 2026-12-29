@@ -4,6 +4,7 @@ import type { ChatStatusResponse, ChatStreamEvent } from '@jd-ai/shared';
 import { env } from '../config/env.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { validateBody } from '../middleware/validate.js';
+import { paginateArray, parsePaginationQuery } from '../utils/pagination.js';
 import { getAIStatus, getTokenTelemetry } from '../services/ai.service.js';
 import { getConversationStore } from '../services/conversation-store.js';
 import { createEmbeddingService } from '../services/document-pipeline.service.js';
@@ -73,6 +74,7 @@ const memoryUpdateSchema = z.object({
 });
 
 chatRouter.get('/languages', (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
   res.status(200).json({ languages: env.supportedLanguages });
 });
 
@@ -83,7 +85,7 @@ chatRouter.get('/status', (_req, res) => {
 
   const payload: ChatStatusResponse = {
     ready: aiStatus.configured,
-    phase: 'Phase 5 — Multilingual AI Intelligence',
+    phase: 'Phase 9 — Security & Performance Optimization',
     activeProvider: aiStatus.activeProvider,
     activeModel: aiStatus.activeModel,
     ragEnabled: true,
@@ -103,8 +105,18 @@ chatRouter.get('/conversations', async (req, res, next) => {
     const q = typeof req.query.q === 'string' ? req.query.q : undefined;
     const sessionId =
       typeof req.query.sessionId === 'string' ? req.query.sessionId : undefined;
-    const conversations = await store.listConversations({ q, sessionId, limit: 40 });
-    res.status(200).json({ conversations, backend: store.backendName });
+    const { page, limit } = parsePaginationQuery(
+      req.query as Record<string, unknown>,
+      40,
+      100
+    );
+    const allConversations = await store.listConversations({ q, sessionId, limit: 500 });
+    const paginated = paginateArray(allConversations, page, limit);
+    res.status(200).json({
+      conversations: paginated.items,
+      pagination: paginated.pagination,
+      backend: store.backendName,
+    });
   } catch (err) {
     next(err);
   }
@@ -140,7 +152,17 @@ chatRouter.get('/conversations/:id', async (req, res, next) => {
     if (!detail) {
       throw new AppError('Conversation not found.', 404, 'CONVERSATION_NOT_FOUND');
     }
-    res.status(200).json(detail);
+    const { page, limit } = parsePaginationQuery(
+      req.query as Record<string, unknown>,
+      200,
+      500
+    );
+    const paginated = paginateArray(detail.messages, page, limit);
+    res.status(200).json({
+      conversation: detail.conversation,
+      messages: paginated.items,
+      pagination: paginated.pagination,
+    });
   } catch (err) {
     next(err);
   }

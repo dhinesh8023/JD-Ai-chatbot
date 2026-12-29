@@ -1,13 +1,21 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import type { ChatMessage } from '@jd-ai/shared';
+import { LoadingSpinner } from '@jd-ai/ui';
 import { AppShell, type NavTab } from './components/AppShell';
 import { useAvatarModule } from './modules/avatar/useAvatarModule';
 import { useChatModule } from './modules/chat/useChatModule';
 import { useVoiceModule } from './modules/voice/useVoiceModule';
-import { DashboardPage } from './pages/DashboardPage';
-import { KnowledgePage } from './pages/KnowledgePage';
-import { PreferencesPage } from './pages/PreferencesPage';
 import { WorkspacePage } from './pages/WorkspacePage';
+
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
+const KnowledgePage = lazy(() =>
+  import('./pages/KnowledgePage').then((m) => ({ default: m.KnowledgePage }))
+);
+const PreferencesPage = lazy(() =>
+  import('./pages/PreferencesPage').then((m) => ({ default: m.PreferencesPage }))
+);
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('workspace');
@@ -139,23 +147,33 @@ export function App() {
         />
       ) : null}
 
-      {activeTab === 'dashboard' ? <DashboardPage /> : null}
+      {activeTab !== 'workspace' ? (
+        <Suspense
+          fallback={
+            <div className="py-16 flex justify-center">
+              <LoadingSpinner label="Loading workspace view..." />
+            </div>
+          }
+        >
+          {activeTab === 'dashboard' ? <DashboardPage /> : null}
 
-      {activeTab === 'identity' ? <KnowledgePage /> : null}
+          {activeTab === 'identity' ? <KnowledgePage /> : null}
 
-      {activeTab === 'settings' ? (
-        <PreferencesPage
-          sessionId={sessionId}
-          memory={visitorMemory}
-          supportedLanguages={supportedLanguages}
-          voiceSettings={voice.settings}
-          voiceConfig={voice.voiceConfig}
-          availableVoices={voice.availableVoices}
-          speechLocales={voice.speechLocales}
-          onUpdateVoiceSettings={voice.updateSettings}
-          onUpdateMemory={updateVisitorMemoryPreferences}
-          onClearMemory={clearVisitorMemory}
-        />
+          {activeTab === 'settings' ? (
+            <PreferencesPage
+              sessionId={sessionId}
+              memory={visitorMemory}
+              supportedLanguages={supportedLanguages}
+              voiceSettings={voice.settings}
+              voiceConfig={voice.voiceConfig}
+              availableVoices={voice.availableVoices}
+              speechLocales={voice.speechLocales}
+              onUpdateVoiceSettings={voice.updateSettings}
+              onUpdateMemory={updateVisitorMemoryPreferences}
+              onClearMemory={clearVisitorMemory}
+            />
+          ) : null}
+        </Suspense>
       ) : null}
     </AppShell>
   );

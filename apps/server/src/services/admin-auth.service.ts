@@ -129,7 +129,7 @@ function resolveBootstrapPassword(): {
   };
 }
 
-async function readLocalDb(): Promise<LocalAdminDb> {
+async function readLocalDbFromDisk(): Promise<LocalAdminDb> {
   await fs.mkdir(path.dirname(LOCAL_ADMIN_DB_PATH), { recursive: true });
   try {
     const raw = await fs.readFile(LOCAL_ADMIN_DB_PATH, 'utf8');
@@ -144,13 +144,20 @@ async function readLocalDb(): Promise<LocalAdminDb> {
   }
 }
 
+async function readLocalDb(): Promise<LocalAdminDb> {
+  await writeQueue.catch(() => undefined);
+  return readLocalDbFromDisk();
+}
+
 async function mutateLocalDb<T>(
   fn: (db: LocalAdminDb) => T | Promise<T>
 ): Promise<T> {
   const run = writeQueue.then(async () => {
-    const db = await readLocalDb();
+    const db = await readLocalDbFromDisk();
     const result = await fn(db);
-    await fs.writeFile(LOCAL_ADMIN_DB_PATH, JSON.stringify(db, null, 2), 'utf8');
+    const tmpPath = `${LOCAL_ADMIN_DB_PATH}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+    await fs.writeFile(tmpPath, JSON.stringify(db, null, 2), 'utf8');
+    await fs.rename(tmpPath, LOCAL_ADMIN_DB_PATH);
     return result;
   });
   writeQueue = run.catch(() => undefined);

@@ -10,6 +10,7 @@ import {
 } from '@jd-ai/shared';
 import { AppError } from '../middleware/errorHandler.js';
 import { validateBody } from '../middleware/validate.js';
+import { paginateArray, parsePaginationQuery } from '../utils/pagination.js';
 import { MAX_DOCUMENT_SIZE_BYTES } from '../services/document-pipeline.service.js';
 import {
   createKnowledgeItem,
@@ -123,6 +124,7 @@ function parseBooleanFlag(value: unknown, fallback = false): boolean {
 }
 
 knowledgeRouter.get('/categories', (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
   res.status(200).json({
     categories: KNOWLEDGE_CATEGORIES,
     documentSourceCategories: DOCUMENT_SOURCE_CATEGORIES,
@@ -142,7 +144,12 @@ knowledgeRouter.get('/stats', async (_req, res, next) => {
 knowledgeRouter.get('/items', async (req, res, next) => {
   try {
     const { category, verificationStatus, visibility, q } = req.query;
-    const items = await listKnowledgeItems({
+    const { page, limit } = parsePaginationQuery(
+      req.query as Record<string, unknown>,
+      100,
+      250
+    );
+    const allItems = await listKnowledgeItems({
       category: typeof category === 'string' && category ? (category as KnowledgeCategory) : undefined,
       verificationStatus:
         typeof verificationStatus === 'string' && verificationStatus
@@ -152,7 +159,8 @@ knowledgeRouter.get('/items', async (req, res, next) => {
         visibility === 'public' || visibility === 'private' ? visibility : 'all',
       q: typeof q === 'string' ? q : undefined,
     });
-    res.status(200).json({ items });
+    const paginated = paginateArray(allItems, page, limit);
+    res.status(200).json({ items: paginated.items, pagination: paginated.pagination });
   } catch (err) {
     next(err);
   }
@@ -205,7 +213,12 @@ knowledgeRouter.delete('/items/:id', async (req, res, next) => {
 knowledgeRouter.get('/documents', async (req, res, next) => {
   try {
     const { sourceCategory, status, q } = req.query;
-    const documents = await listKnowledgeDocuments({
+    const { page, limit } = parsePaginationQuery(
+      req.query as Record<string, unknown>,
+      100,
+      250
+    );
+    const allDocuments = await listKnowledgeDocuments({
       sourceCategory:
         typeof sourceCategory === 'string' && sourceCategory
           ? (sourceCategory as DocumentSourceCategory)
@@ -213,7 +226,8 @@ knowledgeRouter.get('/documents', async (req, res, next) => {
       status: typeof status === 'string' && status ? status : undefined,
       q: typeof q === 'string' ? q : undefined,
     });
-    res.status(200).json({ documents });
+    const paginated = paginateArray(allDocuments, page, limit);
+    res.status(200).json({ documents: paginated.items, pagination: paginated.pagination });
   } catch (err) {
     next(err);
   }

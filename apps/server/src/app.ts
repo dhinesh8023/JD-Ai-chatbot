@@ -7,6 +7,8 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { corsMiddleware } from './middleware/cors.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { sanitizeRequestMiddleware } from './middleware/sanitize.js';
+import { requestMonitoringMiddleware } from './services/monitoring.service.js';
 import { adminRouter } from './routes/admin.routes.js';
 import { avatarRouter } from './routes/avatar.routes.js';
 import { chatRouter } from './routes/chat.routes.js';
@@ -20,9 +22,18 @@ export function createApp() {
   const app = express();
 
   app.set('trust proxy', 1);
-  app.use(helmet());
+  app.disable('x-powered-by');
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+      frameguard: { action: 'deny' },
+    })
+  );
   app.use(corsMiddleware);
+  app.use(requestMonitoringMiddleware);
   app.use(express.json({ limit: '1mb' }));
+  app.use(sanitizeRequestMiddleware);
 
   app.use(
     '/api',
@@ -41,10 +52,46 @@ export function createApp() {
     })
   );
 
+  // Stricter anti-brute-force limiter for administrator authentication attempts
+  app.use(
+    '/api/admin/auth/login',
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 30,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: {
+        success: false,
+        error: {
+          code: 'LOGIN_RATE_LIMIT_EXCEEDED',
+          message: 'Too many administrator login attempts. Please wait before retrying.',
+        },
+      },
+    })
+  );
+
+  // Dedicated chat route burst protection
+  app.use(
+    '/api/chat',
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 120,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: {
+        success: false,
+        error: {
+          code: 'CHAT_RATE_LIMIT_EXCEEDED',
+          message: 'Too many chat requests in a short window. Please pause briefly.',
+        },
+      },
+    })
+  );
+
   app.get('/', (_req, res) => {
     res.status(200).json({
       name: 'JD-AI Backend API',
-      phase: 'Phase 1',
+      phase: 'Phase 9',
       health: '/api/health',
     });
   });

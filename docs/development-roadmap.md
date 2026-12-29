@@ -76,11 +76,13 @@ Each phase follows a strict gate: **IMPLEMENT → TEST → RUN → PREVIEW → V
   - Multilingual conversation context, SSE streaming, voice STT/TTS controls, and origin/public-key/rate-limit enforcement (`widgetSecurity.ts`, `widget.routes.ts`, `cors.ts`).
   - Integrated and live-tested on `dhinesh-portfolio` (`:5176`), `jayavel-business-platform` (`:5177`), and standalone HTML (`:5175/demos/sample-site.html`); `docs/widget-integration.md` + `scripts/test-widget-phase8.mjs`.
 
-## Phase 9: Security & Performance Optimization
-- **Goals**: Production hardening across API, database, AI prompts, and frontend bundles.
-- **Deliverables**:
-  - `trust proxy` configuration, split CORS (`admin` vs `web`/`widget`), route-specific rate limits, Supabase RLS audit, upload hardening.
-  - Query embedding cache, HNSW index tuning, SSE streaming, and Three.js code splitting.
+## Phase 9: Security & Performance Optimization *(Completed)*
+- **Goals**: Production hardening across API, database, AI prompts, upload pipelines, monitoring, and frontend bundles.
+- **Delivered**:
+  - `sanitize.ts` XSS/control-char/prototype-pollution sanitization, strict Helmet headers (`frameguard: deny`, `strict-origin-when-cross-origin`), tiered rate limits (`/api/admin/auth/login` `30/15m`, `/api/chat` `120/15m`), atomic `admin-db.json` persistence, and credential-redacted error responses.
+  - `supabase/migrations/0006_security_rls_and_storage_hardening.sql` revoking `match_knowledge_chunks` from `PUBLIC`/`anon`/`authenticated`, locking `knowledge-documents` Storage to `public = FALSE`, and adding composite performance indexes.
+  - `packages/ai-core/src/security/ai-guard.ts` + `rag.service.ts` + `document-pipeline.service.ts` upload inspection (`UNSAFE_FILENAME`, `SUSPICIOUS_BINARY_CONTENT`, `INVALID_JSON_DOCUMENT`).
+  - `EmbeddingService` LRU+TTL cache, pagination (`apps/server/src/utils/pagination.ts`), `Cache-Control` policies, `React.lazy` route splitting + Vite `manualChunks` (`apps/web` main chunk reduced from `592.76 kB` to `285.37 kB`), live `/api/admin/monitoring`, secret-free `/api/admin/backup/export`, `scripts/test-security-perf-phase9.mjs`, and `docs/security-and-performance-report.md`.
 
 ## Phase 10: Premium UI/UX Polish
 - **Goals**: Refine visual design, motion, accessibility, and mobile ergonomics across `web`, `admin`, and `widget`.

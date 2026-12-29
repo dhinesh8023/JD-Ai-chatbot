@@ -39,6 +39,15 @@ export interface HealthResponse {
     supabase: ServiceReadiness;
     ai: ServiceReadiness;
   };
+  monitoring?: {
+    totalRequests: number;
+    serverErrors5xx: number;
+    avgLatencyMs: number;
+    embeddingCacheHits: number;
+    embeddingCacheMisses: number;
+    embeddingCacheSize: number;
+    blockedAbuseRequests: number;
+  };
 }
 
 export interface DashboardOverview {

@@ -253,4 +253,62 @@ export const adminApi = {
     adminFetch<{ logs: AdminAuditEntry[] }>(
       `/api/admin/security/audit-logs?limit=${limit}`
     ),
+
+  getMonitoring: () =>
+    adminFetch<{
+      timestamp: string;
+      uptimeSeconds: number;
+      requests: {
+        total: number;
+        apiRequests: number;
+        clientErrors4xx: number;
+        serverErrors5xx: number;
+        avgLatencyMs: number;
+        maxLatencyMs: number;
+      };
+      ai: {
+        configured: boolean;
+        status: string;
+        activeProvider: string | null;
+        activeModel: string | null;
+        blockedAbuseRequests: number;
+        flaggedInjectionAttempts: number;
+        redactedOutputs: number;
+      };
+      embeddingCache: {
+        size: number;
+        maxEntries: number;
+        ttlMs: number;
+        hits: number;
+        misses: number;
+      };
+      database: {
+        status: string;
+        configured: boolean;
+        details: string;
+      };
+      recentErrors: Array<{
+        id: string;
+        timestamp: string;
+        statusCode: number;
+        code: string;
+        route: string;
+        method: string;
+        message: string;
+      }>;
+    }>('/api/admin/monitoring'),
+
+  exportBackup: () =>
+    adminFetch<{
+      schemaVersion: string;
+      exportedAt: string;
+      securityNotice: string;
+      counts: {
+        knowledgeItems: number;
+        documents: number;
+        conversations: number;
+        messages: number;
+      };
+      [key: string]: unknown;
+    }>('/api/admin/backup/export'),
 };
