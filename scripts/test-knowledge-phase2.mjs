@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  TEST_ADMIN_EMAIL,
+  TEST_ADMIN_PASSWORD,
+  loginTestAdmin,
+} from './helpers/admin-auth.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -34,15 +39,32 @@ async function run() {
       ...process.env,
       PORT: String(PORT),
       NODE_ENV: 'test',
+      ADMIN_EMAIL: TEST_ADMIN_EMAIL,
+      ADMIN_PASSWORD: TEST_ADMIN_PASSWORD,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
   const createdItemIds = [];
   const createdDocIds = [];
+  let adminHeaders = {};
 
   try {
     await waitForServer();
+
+    // Public visitors must be blocked from creating or deleting knowledge
+    const unauthCreate = await fetch(`${BASE_URL}/api/knowledge/items`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Unauthorized Intrusion',
+        category: 'projects',
+        content: 'Should be rejected.',
+      }),
+    });
+    assert.equal(unauthCreate.status, 401, 'Public visitors must NOT modify knowledge');
+
+    ({ headers: adminHeaders } = await loginTestAdmin(BASE_URL));
 
     // 1. Verify all 13 categories exist
     const catRes = await fetch(`${BASE_URL}/api/knowledge/categories`);
@@ -50,10 +72,10 @@ async function run() {
     const catData = await catRes.json();
     assert.equal(catData.categories.length, 13, 'Must support all 13 knowledge categories');
 
-    // 2. Create verified + public item
-    const createVerified = await fetch(`${BASE_URL}/api/knowledge/items`, {
+    // 2. Create verified + public item as admin
+    const createVerified = await fetch(`${BASE_URL}/api/admin/knowledge/items`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...adminHeaders },
       body: JSON.stringify({
         title: 'Test Verified React Project',
         category: 'projects',
@@ -69,9 +91,9 @@ async function run() {
     assert.ok(verifiedItem.chunkCount >= 1, 'Verified item must sync at least 1 chunk');
 
     // 3. Edit verified item and verify synchronization
-    const updateVerified = await fetch(`${BASE_URL}/api/knowledge/items/${verifiedItem.id}`, {
+    const updateVerified = await fetch(`${BASE_URL}/api/admin/knowledge/items/${verifiedItem.id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...adminHeaders },
       body: JSON.stringify({
         content:
           'Dhinesh built Campus Lost and Found 2.0 using React, TypeScript, Express, and Supabase PostgreSQL.',
@@ -91,9 +113,9 @@ async function run() {
       { title: 'Outdated Record', verificationStatus: 'outdated', isPublic: true },
       { title: 'Private Note', verificationStatus: 'verified', isPublic: false },
     ]) {
-      const r = await fetch(`${BASE_URL}/api/knowledge/items`, {
+      const r = await fetch(`${BASE_URL}/api/admin/knowledge/items`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...adminHeaders },
         body: JSON.stringify({
           title: variant.title,
           category: 'career_goals',
@@ -124,10 +146,17 @@ async function run() {
     assert.ok(pubSecretData.blockedSummary.unverifiedBlocked >= 1);
     assert.ok(pubSecretData.blockedSummary.outdatedBlocked >= 1);
 
-    // 6. Admin search can preview them
-    const adminSecretSearch = await fetch(`${BASE_URL}/api/knowledge/search`, {
+    // 6. Admin search can preview them (and public scope: 'admin' is rejected)
+    const unauthAdminSearch = await fetch(`${BASE_URL}/api/knowledge/search`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: 'quantum-secret-token', scope: 'admin' }),
+    });
+    assert.equal(unauthAdminSearch.status, 401);
+
+    const adminSecretSearch = await fetch(`${BASE_URL}/api/admin/knowledge/search`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...adminHeaders },
       body: JSON.stringify({ query: 'quantum-secret-token', scope: 'admin' }),
     });
     assert.equal(adminSecretSearch.status, 200);
@@ -149,8 +178,9 @@ async function run() {
     fd.append('verificationStatus', 'verified');
     fd.append('isPublic', 'true');
 
-    const uploadRes = await fetch(`${BASE_URL}/api/knowledge/documents`, {
+    const uploadRes = await fetch(`${BASE_URL}/api/admin/knowledge/documents`, {
       method: 'POST',
+      headers: adminHeaders,
       body: fd,
     });
     assert.equal(uploadRes.status, 201);
@@ -164,8 +194,9 @@ async function run() {
     // 8. Reject unsupported file upload
     const badFd = new FormData();
     badFd.append('file', new Blob(['binary'], { type: 'application/octet-stream' }), 'malware.exe');
-    const badUpload = await fetch(`${BASE_URL}/api/knowledge/documents`, {
+    const badUpload = await fetch(`${BASE_URL}/api/admin/knowledge/documents`, {
       method: 'POST',
+      headers: adminHeaders,
       body: badFd,
     });
     assert.equal(badUpload.status, 400);
@@ -188,10 +219,16 @@ async function run() {
   } finally {
     // Cleanup created test records so local store stays clean
     for (const id of createdItemIds) {
-      await fetch(`${BASE_URL}/api/knowledge/items/${id}`, { method: 'DELETE' }).catch(() => undefined);
+      await fetch(`${BASE_URL}/api/admin/knowledge/items/${id}`, {
+        method: 'DELETE',
+        headers: adminHeaders,
+      }).catch(() => undefined);
     }
     for (const id of createdDocIds) {
-      await fetch(`${BASE_URL}/api/knowledge/documents/${id}`, { method: 'DELETE' }).catch(() => undefined);
+      await fetch(`${BASE_URL}/api/admin/knowledge/documents/${id}`, {
+        method: 'DELETE',
+        headers: adminHeaders,
+      }).catch(() => undefined);
     }
     child.kill('SIGTERM');
     await fs.access(localDataDir).catch(() => undefined);

@@ -69,3 +69,27 @@ export async function requireAdmin(
     next(err);
   }
 }
+
+export async function optionalAdmin(
+  req: AdminAuthenticatedRequest,
+  _res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (req.admin?.role === 'admin') {
+      next();
+      return;
+    }
+    const token = extractAdminToken(req);
+    if (token) {
+      const session = await validateAdminToken(token);
+      if (session && session.admin.role === 'admin') {
+        req.admin = session.admin;
+        req.adminSessionId = session.sessionId;
+      }
+    }
+  } catch {
+    // Non-fatal: request continues as unauthenticated visitor
+  }
+  next();
+}

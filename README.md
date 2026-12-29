@@ -121,6 +121,7 @@ npm run test:admin
 npm run test:widget
 npm run test:gemini
 npm run test:security
+npm run test:qa
 ```
 
 ---
@@ -189,6 +190,11 @@ npm run test:security
 - **Public Chat & Responsive Mobile Ergonomics (`AppShell.tsx`, `ChatWorkspace.tsx`, `VoicePlayerBar.tsx`, `PreferencesPage.tsx`, `AvatarStage.tsx`)**: Smooth slide-out mobile sidebar drawer with backdrop scrim + `Escape` dismissal, auto-scrolling `role="log"` conversation stream, refined Welcome hero + Suggested Question cards, `role="status"` typing indicator, sticky mobile-keyboard-safe composer (`15px` mobile font + `40px` touch controls + safe-area padding), and accessible `Skip to main content` landmark navigation.
 - **Admin & Embeddable Widget Mobile Polish (`AdminShell.tsx`, `LoginPage.tsx`, `widget-styles.ts`)**: Mobile slide-out admin drawer (`Escape` + `aria-expanded`), `44px` touch login fields, and responsive Shadow DOM widget breakpoints down to `320px` (`320x700` to `1920x1080` verified across all 9 target viewports with zero horizontal overflow).
 
+### Completed in Phase 11
+- **Critical QA Security & Isolation Fixes**: Locked `/api/knowledge/*` mutations and private/unverified endpoints behind `requireAdmin` + converted `apps/web` `KnowledgePage.tsx` into a read-only Verified Public Knowledge Explorer; fixed unscoped visitor conversation isolation in `conversation-store.ts`; upgraded `LocalConversationStore` to atomic temp-file writes (`fs.rename`).
+- **Automated QA & Golden AI Evaluation (`scripts/qa-dataset.json`, `scripts/test-qa-phase11.mjs`)**: Verified `ai-core` unit checks, 6 Supabase migration checks, 9-category RAG accuracy dataset (personal, technical, projects, internships, recruiter, follow-up, unknown, conflicting CGPA, private isolation), server restart persistence, and strict session isolation across **11/11** suites.
+- **QA & API Documentation**: Added [docs/qa-report.md](./docs/qa-report.md) and [docs/api-documentation.md](./docs/api-documentation.md).
+
 ### Pending (Upcoming Phases)
 - **3D Avatar Upgrade**: Three.js `.glb` + Real-Photo asset rendering upgrade (`apps/web`)
-- **Phase 11–12**: Full QA and production deployment
+- **Phase 12**: Production deployment & final launch

@@ -8,6 +8,11 @@ import {
   type KnowledgeCategory,
   type VerificationStatus,
 } from '@jd-ai/shared';
+import {
+  optionalAdmin,
+  requireAdmin,
+  type AdminAuthenticatedRequest,
+} from '../middleware/adminAuth.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { validateBody } from '../middleware/validate.js';
 import { paginateArray, parsePaginationQuery } from '../utils/pagination.js';
@@ -29,6 +34,12 @@ import {
 } from '../services/knowledge.service.js';
 
 export const knowledgeRouter = Router();
+
+knowledgeRouter.use(optionalAdmin);
+
+function isAuthorizedAdmin(req: Request): boolean {
+  return Boolean((req as AdminAuthenticatedRequest).admin);
+}
 
 const categoryIds = KNOWLEDGE_CATEGORIES.map((c) => c.id) as [
   KnowledgeCategory,
@@ -132,9 +143,19 @@ knowledgeRouter.get('/categories', (_req, res) => {
   });
 });
 
-knowledgeRouter.get('/stats', async (_req, res, next) => {
+knowledgeRouter.get('/stats', async (req, res, next) => {
   try {
     const stats = await getKnowledgeOverviewStats();
+    if (!isAuthorizedAdmin(req)) {
+      res.status(200).json({
+        ...stats,
+        privateItems: 0,
+        unverifiedItems: 0,
+        outdatedItems: 0,
+        missingItems: 0,
+      });
+      return;
+    }
     res.status(200).json(stats);
   } catch (err) {
     next(err);
@@ -143,7 +164,15 @@ knowledgeRouter.get('/stats', async (_req, res, next) => {
 
 knowledgeRouter.get('/items', async (req, res, next) => {
   try {
+    const admin = isAuthorizedAdmin(req);
     const { category, verificationStatus, visibility, q } = req.query;
+    if (!admin && visibility === 'private') {
+      throw new AppError(
+        'Administrator authentication required to access private knowledge.',
+        401,
+        'ADMIN_UNAUTHORIZED'
+      );
+    }
     const { page, limit } = parsePaginationQuery(
       req.query as Record<string, unknown>,
       100,
@@ -151,12 +180,16 @@ knowledgeRouter.get('/items', async (req, res, next) => {
     );
     const allItems = await listKnowledgeItems({
       category: typeof category === 'string' && category ? (category as KnowledgeCategory) : undefined,
-      verificationStatus:
-        typeof verificationStatus === 'string' && verificationStatus
+      verificationStatus: admin
+        ? typeof verificationStatus === 'string' && verificationStatus
           ? (verificationStatus as VerificationStatus)
-          : undefined,
-      visibility:
-        visibility === 'public' || visibility === 'private' ? visibility : 'all',
+          : undefined
+        : 'verified',
+      visibility: admin
+        ? visibility === 'public' || visibility === 'private'
+          ? visibility
+          : 'all'
+        : 'public',
       q: typeof q === 'string' ? q : undefined,
     });
     const paginated = paginateArray(allItems, page, limit);
@@ -169,6 +202,12 @@ knowledgeRouter.get('/items', async (req, res, next) => {
 knowledgeRouter.get('/items/:id', async (req, res, next) => {
   try {
     const details = await getKnowledgeItemDetails(String(req.params.id));
+    if (
+      !isAuthorizedAdmin(req) &&
+      (!details.item.isPublic || details.item.verificationStatus !== 'verified')
+    ) {
+      throw new AppError('Knowledge item not found.', 404, 'KNOWLEDGE_ITEM_NOT_FOUND');
+    }
     res.status(200).json(details);
   } catch (err) {
     next(err);
@@ -177,6 +216,7 @@ knowledgeRouter.get('/items/:id', async (req, res, next) => {
 
 knowledgeRouter.post(
   '/items',
+  requireAdmin,
   validateBody(createItemSchema),
   async (req, res, next) => {
     try {
@@ -190,6 +230,7 @@ knowledgeRouter.post(
 
 knowledgeRouter.put(
   '/items/:id',
+  requireAdmin,
   validateBody(updateItemSchema),
   async (req, res, next) => {
     try {
@@ -201,7 +242,7 @@ knowledgeRouter.put(
   }
 );
 
-knowledgeRouter.delete('/items/:id', async (req, res, next) => {
+knowledgeRouter.delete('/items/:id', requireAdmin, async (req, res, next) => {
   try {
     await deleteKnowledgeItem(String(req.params.id));
     res.status(200).json({ deleted: true, id: String(req.params.id) });
@@ -212,13 +253,14 @@ knowledgeRouter.delete('/items/:id', async (req, res, next) => {
 
 knowledgeRouter.get('/documents', async (req, res, next) => {
   try {
+    const admin = isAuthorizedAdmin(req);
     const { sourceCategory, status, q } = req.query;
     const { page, limit } = parsePaginationQuery(
       req.query as Record<string, unknown>,
       100,
       250
     );
-    const allDocuments = await listKnowledgeDocuments({
+    const rawDocuments = await listKnowledgeDocuments({
       sourceCategory:
         typeof sourceCategory === 'string' && sourceCategory
           ? (sourceCategory as DocumentSourceCategory)
@@ -226,7 +268,10 @@ knowledgeRouter.get('/documents', async (req, res, next) => {
       status: typeof status === 'string' && status ? status : undefined,
       q: typeof q === 'string' ? q : undefined,
     });
-    const paginated = paginateArray(allDocuments, page, limit);
+    const visibleDocuments = admin
+      ? rawDocuments
+      : rawDocuments.filter((doc) => doc.isPublic && doc.verificationStatus === 'verified');
+    const paginated = paginateArray(visibleDocuments, page, limit);
     res.status(200).json({ documents: paginated.items, pagination: paginated.pagination });
   } catch (err) {
     next(err);
@@ -236,6 +281,12 @@ knowledgeRouter.get('/documents', async (req, res, next) => {
 knowledgeRouter.get('/documents/:id', async (req, res, next) => {
   try {
     const details = await getKnowledgeDocumentDetails(String(req.params.id));
+    if (
+      !isAuthorizedAdmin(req) &&
+      (!details.document.isPublic || details.document.verificationStatus !== 'verified')
+    ) {
+      throw new AppError('Document not found.', 404, 'DOCUMENT_NOT_FOUND');
+    }
     res.status(200).json(details);
   } catch (err) {
     next(err);
@@ -244,6 +295,7 @@ knowledgeRouter.get('/documents/:id', async (req, res, next) => {
 
 knowledgeRouter.post(
   '/documents',
+  requireAdmin,
   handleSingleFileUpload,
   async (req, res, next) => {
     try {
@@ -292,6 +344,7 @@ knowledgeRouter.post(
 
 knowledgeRouter.patch(
   '/documents/:id',
+  requireAdmin,
   validateBody(updateDocumentSchema),
   async (req, res, next) => {
     try {
@@ -303,16 +356,20 @@ knowledgeRouter.patch(
   }
 );
 
-knowledgeRouter.post('/documents/:id/reprocess', async (req, res, next) => {
-  try {
-    const result = await reprocessKnowledgeDocument(String(req.params.id));
-    res.status(200).json(result);
-  } catch (err) {
-    next(err);
+knowledgeRouter.post(
+  '/documents/:id/reprocess',
+  requireAdmin,
+  async (req, res, next) => {
+    try {
+      const result = await reprocessKnowledgeDocument(String(req.params.id));
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
-knowledgeRouter.delete('/documents/:id', async (req, res, next) => {
+knowledgeRouter.delete('/documents/:id', requireAdmin, async (req, res, next) => {
   try {
     await deleteKnowledgeDocument(String(req.params.id));
     res.status(200).json({ deleted: true, id: String(req.params.id) });
@@ -326,7 +383,18 @@ knowledgeRouter.post(
   validateBody(searchSchema),
   async (req, res, next) => {
     try {
-      const result = await searchKnowledge(req.body);
+      const body = req.body as z.infer<typeof searchSchema>;
+      if (body.scope === 'admin' && !isAuthorizedAdmin(req)) {
+        throw new AppError(
+          'Administrator authentication required for admin-scoped knowledge search.',
+          401,
+          'ADMIN_UNAUTHORIZED'
+        );
+      }
+      const result = await searchKnowledge({
+        ...body,
+        scope: isAuthorizedAdmin(req) ? body.scope : 'public',
+      });
       res.status(200).json(result);
     } catch (err) {
       next(err);

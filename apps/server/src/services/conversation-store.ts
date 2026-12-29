@@ -23,7 +23,8 @@ export interface ConversationStore {
   }): Promise<Conversation[]>;
   getConversation(
     id: string,
-    sessionId?: string
+    sessionId?: string,
+    allowAdminBypass?: boolean
   ): Promise<ConversationDetail | null>;
   ensureConversation(params: {
     conversationId?: string;
@@ -102,10 +103,12 @@ function defaultVisitorMemory(sessionId: string): VisitorMemoryProfile {
 
 function checkSessionAccess(
   conversation: Conversation,
-  sessionId?: string
+  sessionId?: string,
+  allowAdminBypass = false
 ): boolean {
-  if (!sessionId) return true;
+  if (allowAdminBypass) return true;
   if (!conversation.visitorSessionId) return true;
+  if (!sessionId) return false;
   return conversation.visitorSessionId === sessionId;
 }
 
@@ -113,7 +116,7 @@ class LocalConversationStore implements ConversationStore {
   public readonly backendName = 'local-fallback' as const;
   private writeQueue: Promise<unknown> = Promise.resolve();
 
-  private async readDb(): Promise<LocalConversationDb> {
+  private async readDbFromDisk(): Promise<LocalConversationDb> {
     await fs.mkdir(LOCAL_DATA_DIR, { recursive: true });
     try {
       const raw = await fs.readFile(LOCAL_CONV_PATH, 'utf8');
@@ -128,13 +131,20 @@ class LocalConversationStore implements ConversationStore {
     }
   }
 
+  private async readDb(): Promise<LocalConversationDb> {
+    await this.writeQueue.catch(() => undefined);
+    return this.readDbFromDisk();
+  }
+
   private async mutateDb<T>(
     fn: (db: LocalConversationDb) => T | Promise<T>
   ): Promise<T> {
     const run = this.writeQueue.then(async () => {
-      const db = await this.readDb();
+      const db = await this.readDbFromDisk();
       const result = await fn(db);
-      await fs.writeFile(LOCAL_CONV_PATH, JSON.stringify(db, null, 2), 'utf8');
+      const tmpPath = `${LOCAL_CONV_PATH}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+      await fs.writeFile(tmpPath, JSON.stringify(db, null, 2), 'utf8');
+      await fs.rename(tmpPath, LOCAL_CONV_PATH);
       return result;
     });
     this.writeQueue = run.catch(() => undefined);
@@ -168,11 +178,15 @@ class LocalConversationStore implements ConversationStore {
 
   public async getConversation(
     id: string,
-    sessionId?: string
+    sessionId?: string,
+    allowAdminBypass = false
   ): Promise<ConversationDetail | null> {
     const db = await this.readDb();
     const conversation = db.conversations.find((c) => c.id === id);
-    if (!conversation || !checkSessionAccess(conversation, sessionId)) {
+    if (
+      !conversation ||
+      !checkSessionAccess(conversation, sessionId, allowAdminBypass)
+    ) {
       return null;
     }
     const messages = db.messages
@@ -469,6 +483,8 @@ class SupabaseConversationStore implements ConversationStore {
       query = query.or(
         `visitor_session_id.eq.${params.sessionId},visitor_session_id.is.null`
       );
+    } else {
+      query = query.is('visitor_session_id', null);
     }
 
     if (params?.q?.trim()) {
@@ -485,7 +501,8 @@ class SupabaseConversationStore implements ConversationStore {
 
   public async getConversation(
     id: string,
-    sessionId?: string
+    sessionId?: string,
+    allowAdminBypass = false
   ): Promise<ConversationDetail | null> {
     const { data: convRow, error: convErr } = await this.client
       .from('conversations')
@@ -519,7 +536,7 @@ class SupabaseConversationStore implements ConversationStore {
       messages.length
     );
 
-    if (!checkSessionAccess(conversation, sessionId)) {
+    if (!checkSessionAccess(conversation, sessionId, allowAdminBypass)) {
       return null;
     }
 

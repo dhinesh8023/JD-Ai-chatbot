@@ -342,7 +342,11 @@ adminRouter.get('/backup/export', async (req: AdminAuthenticatedRequest, res, ne
 
 adminRouter.get('/conversations/:id', async (req, res, next) => {
   try {
-    const detail = await getConversationStore().getConversation(String(req.params.id));
+    const detail = await getConversationStore().getConversation(
+      String(req.params.id),
+      undefined,
+      true
+    );
     if (!detail) {
       throw new AppError('Conversation not found.', 404, 'CONVERSATION_NOT_FOUND');
     }

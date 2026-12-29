@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  TEST_ADMIN_EMAIL,
+  TEST_ADMIN_PASSWORD,
+  loginTestAdmin,
+} from './helpers/admin-auth.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -79,6 +84,8 @@ async function run() {
       ...process.env,
       PORT: String(SERVER_PORT),
       NODE_ENV: 'test',
+      ADMIN_EMAIL: TEST_ADMIN_EMAIL,
+      ADMIN_PASSWORD: TEST_ADMIN_PASSWORD,
       AI_PROVIDER: 'openai',
       AI_MODEL: 'gpt-4o-mini',
       OPENAI_API_KEY: 'test-multilingual-key',
@@ -90,9 +97,11 @@ async function run() {
 
   const createdItemIds = [];
   const createdConvIds = [];
+  let adminHeaders = {};
 
   try {
     await waitForServer();
+    ({ headers: adminHeaders } = await loginTestAdmin(BASE_URL));
 
     // 1. Verify configurable languages endpoint
     const langsRes = await fetch(`${BASE_URL}/api/chat/languages`);
@@ -104,9 +113,9 @@ async function run() {
     }
 
     // Seed verified Campus Lost and Found project
-    const seedRes = await fetch(`${BASE_URL}/api/knowledge/items`, {
+    const seedRes = await fetch(`${BASE_URL}/api/admin/knowledge/items`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...adminHeaders },
       body: JSON.stringify({
         title: 'Campus Lost and Found 2.0',
         category: 'projects',
@@ -213,7 +222,10 @@ async function run() {
     });
   } finally {
     for (const id of createdItemIds) {
-      await fetch(`${BASE_URL}/api/knowledge/items/${id}`, { method: 'DELETE' }).catch(() => undefined);
+      await fetch(`${BASE_URL}/api/admin/knowledge/items/${id}`, {
+        method: 'DELETE',
+        headers: adminHeaders,
+      }).catch(() => undefined);
     }
     for (const id of createdConvIds) {
       await fetch(`${BASE_URL}/api/chat/conversations/${id}`, { method: 'DELETE' }).catch(() => undefined);

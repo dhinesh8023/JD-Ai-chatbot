@@ -91,10 +91,12 @@ Each phase follows a strict gate: **IMPLEMENT → TEST → RUN → PREVIEW → V
   - Added slide-out mobile drawers (`AppShell.tsx`, `AdminShell.tsx`) with scrim + `Escape` dismissal, `Skip to main content` links, sticky keyboard-safe chat composer, refined Welcome hero/suggested questions/message bubbles/typing indicator, and mobile Shadow DOM widget adaptation (`widget-styles.ts`).
   - Verified zero horizontal overflow and zero console errors across all 9 target viewports (`1920x1080`, `1440x900`, `1366x768`, `1024x768`, `768x1024`, `430x932`, `390x844`, `375x812`, `320x700`).
 
-## Phase 11: Testing & Quality Assurance
+## Phase 11: Testing & Quality Assurance *(Completed)*
 - **Goals**: Automated and manual test coverage across backend, RAG accuracy, security, and E2E UI.
-- **Deliverables**:
-  - Unit & integration test suite, golden multilingual RAG accuracy tests, E2E browser verification, and `docs/api-documentation.md`.
+- **Delivered**:
+  - `scripts/qa-dataset.json` (9-category golden evaluation dataset) + `scripts/test-qa-phase11.mjs` (`ai-core` unit tests, 6 Supabase migration checks, golden RAG accuracy/conflict/isolation checks, public mutation denial, server restart persistence check).
+  - Resolved 3 QA bugs (`QA-BUG-01`: locked `/api/knowledge/*` mutations & private reads behind `requireAdmin` + refactored `apps/web` `KnowledgePage.tsx` to read-only explorer; `QA-BUG-02`: fixed `checkSessionAccess` unscoped visitor session isolation; `QA-BUG-03`: atomic temp-file writes in `LocalConversationStore`).
+  - Documented full results in `docs/qa-report.md` and `docs/api-documentation.md`; verified all **11/11** automated test suites and live E2E browser workflows cleanly.
 
 ## Phase 12: Production Deployment & Final Launch
 - **Goals**: Deploy and smoke-test the full platform in production.

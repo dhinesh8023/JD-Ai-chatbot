@@ -29,7 +29,8 @@
     "test:admin": "node scripts/test-admin-phase7.mjs",
     "test:widget": "node scripts/test-widget-phase8.mjs",
     "test:gemini": "node scripts/test-gemini-projects.mjs",
-    "test:security": "node scripts/test-security-perf-phase9.mjs"
+    "test:security": "node scripts/test-security-perf-phase9.mjs",
+    "test:qa": "node scripts/test-qa-phase11.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  TEST_ADMIN_EMAIL,
+  TEST_ADMIN_PASSWORD,
+  loginTestAdmin,
+} from './helpers/admin-auth.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
@@ -138,6 +143,8 @@ async function main() {
     env: {
       ...process.env,
       PORT: String(port),
+      ADMIN_EMAIL: TEST_ADMIN_EMAIL,
+      ADMIN_PASSWORD: TEST_ADMIN_PASSWORD,
       AI_PROVIDER: 'gemini',
       AI_MODEL: 'gemini-2.5-flash',
       GEMINI_API_KEY: 'mock-gemini-key',
@@ -148,9 +155,11 @@ async function main() {
   });
 
   let createdCustomId = null;
+  let adminHeaders = {};
 
   try {
     await waitForServer(baseUrl);
+    ({ headers: adminHeaders } = await loginTestAdmin(baseUrl));
 
     console.log('1) Verifying Gemini status & seeded personal identity + projects...');
     const status = await (await fetch(`${baseUrl}/api/chat/status`)).json();
@@ -192,9 +201,9 @@ async function main() {
 
     console.log('4) Verifying flexible future ProjectDetails addition + follow-up context...');
     const created = await (
-      await fetch(`${baseUrl}/api/knowledge/items`, {
+      await fetch(`${baseUrl}/api/admin/knowledge/items`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...adminHeaders },
         body: JSON.stringify({
           title: 'Project Future Spec Test',
           category: 'projects',
@@ -236,8 +245,9 @@ async function main() {
     console.log('PASS: Gemini + Personal AI Twin & Project Knowledge Base RAG integration verified.');
   } finally {
     if (createdCustomId) {
-      await fetch(`${baseUrl}/api/knowledge/items/${createdCustomId}`, {
+      await fetch(`${baseUrl}/api/admin/knowledge/items/${createdCustomId}`, {
         method: 'DELETE',
+        headers: adminHeaders,
       }).catch(() => undefined);
     }
     proc.kill('SIGTERM');
