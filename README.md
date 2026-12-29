@@ -112,9 +112,18 @@ npm run test:gemini
 | [docs/troubleshooting.md](./docs/troubleshooting.md) | Solutions for CORS, Supabase RLS, production auth, voice & widget issues |
 
 ### Live Deployment & Portfolio Integration
-- **Public Portfolio 1 (Previous):** `https://dhinesh-profile-plum.vercel.app/`
-- **Public Portfolio 2 (Current):** `https://dhinesh-jayavel-2.vercel.app/`
-- **Verified Live JD-AI Deployments & Verification Status:** See [docs/deployment.md](./docs/deployment.md) and **Phase 12 Deployment Report** for live Vercel deployment URLs, Render blueprint configuration (`render.yaml`), and Supabase migration checklist.
+- **Public Portfolio 1 (Previous):** https://dhinesh-profile-plum.vercel.app/
+- **Public Portfolio 2 (Current):** https://dhinesh-jayavel-2.vercel.app/
+- **Public JD-AI Web App (Vercel — Live):** https://jd-ai-web.vercel.app
+- **Admin Control Center (Vercel — Live):** https://jd-ai-admin.vercel.app
+- **Embeddable Widget CDN (Vercel — Live):** https://jd-ai-widget.vercel.app/jd-ai-widget.js
+- **Backend API Blueprint (Render — Ready to Provision):** `render.yaml` (`apps/server`, health path `/api/health`) — connect your Render account and set `VITE_API_URL` / `VITE_ADMIN_API_URL` on Vercel once the Render URL is live.
+- **Database & Vector Store (Supabase — Migrations Ready):** `supabase/migrations/0001_initial_foundation.sql` through `0006_security_rls_and_performance.sql` — execute in your Supabase project and populate backend env vars.
+- **Full Deployment Guide:** See [docs/deployment.md](./docs/deployment.md), [docs/environment-setup.md](./docs/environment-setup.md), [docs/database-migrations.md](./docs/database-migrations.md), and [docs/troubleshooting.md](./docs/troubleshooting.md).
+
+## Screenshots & Previews
+- **Phase 1–11 Visual Verification Previews & QA Evidence:** Documented in [docs/qa-report.md](./docs/qa-report.md) covering desktop (`1920x1080`, `1440x900`, `1366x768`), tablet (`1024x768`, `768x1024`), and mobile (`430x932`, `390x844`, `375x812`, `320x700`) layouts across the chat workspace, 3D/photo avatar, voice modal, admin dashboard, and embeddable widget.
+- **Live Vercel Previews:** Open https://jd-ai-web.vercel.app (Public AI Twin), https://jd-ai-admin.vercel.app (Admin Dashboard), and https://jd-ai-widget.vercel.app/jd-ai-widget.js (Widget Bundle).
 
 ---
 

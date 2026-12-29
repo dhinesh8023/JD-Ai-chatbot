@@ -242,10 +242,13 @@ function createWidgetInstance(opts: JDAIWidgetOptions) {
         }
         return;
       }
-      const data = (await res.json()) as {
+      const cfgType = res.headers.get('content-type') ?? '';
+      if (!cfgType.includes('application/json')) return;
+      const data = (await res.json().catch(() => null)) as {
         supportedLanguages?: Array<{ id: string; label: string }>;
         publicChatEnabled?: boolean;
-      };
+      } | null;
+      if (!data) return;
       if (Array.isArray(data.supportedLanguages) && data.supportedLanguages.length > 0) {
         supportedLanguages = data.supportedLanguages;
       }

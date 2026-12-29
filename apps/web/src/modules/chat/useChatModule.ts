@@ -116,9 +116,12 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
       try {
         const qs = new URLSearchParams({ sessionId });
         if (query?.trim()) qs.set('q', query.trim());
-        const res = await apiFetch<{ conversations: Conversation[] }>(
+        const res = await apiFetch<{ conversations?: Conversation[] }>(
           `/api/chat/conversations?${qs.toString()}`
         );
+        const safeConversations = Array.isArray(res?.conversations)
+          ? res.conversations
+          : [];
 
         setThreads((prev) => {
           const emptyLocal = prev.filter(
@@ -127,7 +130,7 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
           const localOnlyNonEmpty = prev.filter(
             (t) => !t.backendConversationId && t.messages.length > 0
           );
-          const persisted: ConversationThread[] = res.conversations.map((c) => {
+          const persisted: ConversationThread[] = safeConversations.map((c) => {
             const existing = prev.find((p) => p.backendConversationId === c.id);
             return {
               id: existing?.id ?? c.id,
@@ -436,7 +439,8 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
           signal: controller.signal,
         });
 
-        if (!res.ok || !res.body) {
+        const streamContentType = res.headers.get('content-type') ?? '';
+        if (!res.ok || !res.body || !streamContentType.includes('text/event-stream')) {
           throw new ApiClientError(`Stream request failed (${res.status}).`, res.status);
         }
 

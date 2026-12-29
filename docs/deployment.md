@@ -9,8 +9,19 @@ This guide covers full production deployment of the JD-AI monorepo across **Supa
 - **Public Web (`apps/web`)** -> Vercel (`https://jd-ai-web.vercel.app`)
 - **Admin Dashboard (`apps/admin`)** -> Vercel (`https://jd-ai-admin.vercel.app`)
 - **Widget CDN (`apps/widget`)** -> Vercel (`https://jd-ai-widget.vercel.app/jd-ai-widget.js`) or Render (`/jd-ai-widget.js`)
-- **Backend API (`apps/server`)** -> Render Web Service (`https://jd-ai-api.onrender.com`)
+- **Backend API (`apps/server`)** -> Render Web Service (`render.yaml` blueprint -> e.g. `https://jd-ai-api.onrender.com`)
 - **Database & Storage** -> Supabase (`SUPABASE_URL`)
+
+## Live Production URLs & Verification Status
+
+| Component | Platform | URL / Artifact | Current Status |
+| :--- | :--- | :--- | :--- |
+| Public JD-AI Website (`apps/web`) | Vercel | `https://jd-ai-web.vercel.app` | Deployed (`READY`, HTTP `200 OK`, SPA + security headers verified) |
+| Admin Dashboard (`apps/admin`) | Vercel | `https://jd-ai-admin.vercel.app` | Deployed (`READY`, HTTP `200 OK`, `noindex, nofollow` verified) |
+| Embeddable Widget CDN (`apps/widget`) | Vercel | `https://jd-ai-widget.vercel.app/jd-ai-widget.js` | Deployed (`READY`, HTTP `200 OK`, CORS `*` + `cross-origin` verified) |
+| Backend REST API (`apps/server`) | Render | `render.yaml` (`jd-ai-api`) | Blueprint committed; awaiting user Render account connect + secrets (`GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_PASSWORD_HASH`) |
+| PostgreSQL + pgvector + RLS | Supabase | `supabase/migrations/0001`–`0006` | SQL migrations committed; awaiting user Supabase project provisioning & SQL execution |
+| Vercel <-> Render API Linking | Vercel Env Vars | `VITE_API_URL`, `VITE_ADMIN_API_URL` | Set both env vars in Vercel projects once Render URL is live, then trigger a Vercel redeploy |
 
 ---
 

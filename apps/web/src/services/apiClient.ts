@@ -19,6 +19,33 @@ export class ApiClientError extends Error {
   }
 }
 
+function parseNonEmptyJsonObject<T>(
+  response: Response,
+  data: ({ error?: { message?: string; code?: string; details?: unknown } } & T) | null,
+  fallbackErrorCode: string
+): T {
+  if (!response.ok) {
+    const message =
+      data?.error?.message ?? `Request failed with status ${response.status}.`;
+    const code = data?.error?.code ?? fallbackErrorCode;
+    throw new ApiClientError(message, response.status, code, data?.error?.details);
+  }
+
+  const contentType = response.headers.get('content-type') ?? '';
+  if (
+    response.status !== 204 &&
+    (!contentType.includes('application/json') || data === null || typeof data !== 'object')
+  ) {
+    throw new ApiClientError(
+      'Backend API is not connected (received non-JSON response). Configure VITE_API_URL for production.',
+      response.status || 503,
+      'API_UNAVAILABLE'
+    );
+  }
+
+  return data as T;
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(buildApiUrl(path), {
     ...init,
@@ -32,14 +59,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     | ({ error?: { message?: string; code?: string; details?: unknown } } & T)
     | null;
 
-  if (!response.ok) {
-    const message =
-      data?.error?.message ?? `Request failed with status ${response.status}.`;
-    const code = data?.error?.code ?? 'HTTP_ERROR';
-    throw new ApiClientError(message, response.status, code, data?.error?.details);
-  }
-
-  return data as T;
+  return parseNonEmptyJsonObject(response, data, 'HTTP_ERROR');
 }
 
 export async function apiUpload<T>(path: string, formData: FormData): Promise<T> {
@@ -52,12 +72,5 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<T>
     | ({ error?: { message?: string; code?: string; details?: unknown } } & T)
     | null;
 
-  if (!response.ok) {
-    const message =
-      data?.error?.message ?? `Upload failed with status ${response.status}.`;
-    const code = data?.error?.code ?? 'UPLOAD_ERROR';
-    throw new ApiClientError(message, response.status, code, data?.error?.details);
-  }
-
-  return data as T;
+  return parseNonEmptyJsonObject(response, data, 'UPLOAD_ERROR');
 }

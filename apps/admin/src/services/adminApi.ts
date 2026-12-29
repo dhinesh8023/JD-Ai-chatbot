@@ -98,6 +98,18 @@ async function adminFetch<T>(
     );
   }
 
+  const contentType = res.headers.get('content-type') ?? '';
+  if (
+    res.status !== 204 &&
+    (!contentType.includes('application/json') || data === null || typeof data !== 'object')
+  ) {
+    throw new AdminApiError(
+      'Admin API is not connected (received non-JSON response). Configure VITE_ADMIN_API_URL for production.',
+      res.status || 503,
+      'API_UNAVAILABLE'
+    );
+  }
+
   return data as T;
 }
 
