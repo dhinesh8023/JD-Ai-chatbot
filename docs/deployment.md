@@ -30,7 +30,7 @@ A ready-to-use Blueprint is provided in [render.yaml](../render.yaml) at the rep
 1. In Render Dashboard, choose **New -> Blueprint** (or **New -> Web Service**) connected to `https://github.com/dhinesh8023/JD-Ai-chatbot`.
 2. Render automatically reads [render.yaml](../render.yaml):
    - **Runtime:** Node 20 (`NODE_VERSION=20.18.0`)
-   - **Build Command:** `npm ci && npm run build:packages && npm run build:server && npm run build:widget`
+   - **Build Command:** `npm install --no-audit --no-fund && npm run build:packages && npm run build:server && npm run build:widget`
    - **Start Command:** `npm run start --workspace=@jd-ai/server`
    - **Health Check Path:** `/api/health`
 3. Set all `sync: false` secrets in Render **Environment**:

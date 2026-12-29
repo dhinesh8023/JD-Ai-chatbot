@@ -5,7 +5,7 @@ services:
     plan: free
     region: singapore
     autoDeploy: true
-    buildCommand: npm ci && npm run build:packages && npm run build:server && npm run build:widget
+    buildCommand: npm install --no-audit --no-fund && npm run build:packages && npm run build:server && npm run build:widget
     startCommand: npm run start --workspace=@jd-ai/server
     healthCheckPath: /api/health
     envVars:
