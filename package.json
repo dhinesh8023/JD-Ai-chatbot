@@ -27,7 +27,8 @@
     "test:multilingual": "node scripts/test-multilingual-phase5.mjs",
     "test:voice": "node scripts/test-voice-phase6.mjs",
     "test:admin": "node scripts/test-admin-phase7.mjs",
-    "test:widget": "node scripts/test-widget-phase8.mjs"
+    "test:widget": "node scripts/test-widget-phase8.mjs",
+    "test:gemini": "node scripts/test-gemini-projects.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

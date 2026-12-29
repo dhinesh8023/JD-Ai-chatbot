@@ -41,6 +41,23 @@ export interface PipelineStepTrace {
   timestamp: string;
 }
 
+export interface ProjectKnowledgeProfile {
+  overview?: string;
+  problemStatement?: string;
+  mainObjective?: string;
+  realWorldUseCase?: string;
+  technologiesUsed?: string[];
+  architecture?: string;
+  databaseDetails?: string;
+  mainFeatures?: string[];
+  individualContributions?: string;
+  challengesAndSolutions?: string;
+  githubUrl?: string;
+  liveUrl?: string;
+  screenshotsOrDemoUrl?: string;
+  developmentStatus?: 'completed' | 'in_progress' | 'planned' | 'pending_details';
+}
+
 export interface KnowledgeItem {
   id: string;
   title: string;
@@ -53,6 +70,7 @@ export interface KnowledgeItem {
   allowPublicOverride: boolean;
   ragEnabled: boolean;
   sourceUrl: string | null;
+  projectDetails?: ProjectKnowledgeProfile | null;
   chunkCount: number;
   verifiedAt: string | null;
   createdAt: string;

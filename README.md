@@ -119,6 +119,7 @@ npm run test:multilingual
 npm run test:voice
 npm run test:admin
 npm run test:widget
+npm run test:gemini
 ```
 
 ---
@@ -170,6 +171,11 @@ npm run test:widget
 - **Embeddable Shadow DOM Widget (`apps/widget` on `:5175`, 20 KB IIFE bundle `jd-ai-widget.js`)**: Self-contained floating launcher + expandable chat dialog isolated in Shadow DOM (`attachShadow({ mode: 'open' })`), featuring JD-AI branding, welcome message, starter suggestions, conversation context persistence, SSE streaming, Tamil/Thanglish/English/Hindi selector, Personal/Professional/Auto personality modes, voice input (STT) + Text-to-Speech (TTS), and mobile responsiveness (`320px+`).
 - **Customization & Widget Studio**: Configurable `position` (`bottom-right`/`bottom-left`), `primaryColor`, `theme` (`dark`/`light`), `chatbotTitle`, `welcomeMessage`, `initialSuggestions`, `defaultLanguage`, and `widgetKey` via `<script data-...>` attributes or `window.JDAIWidget.init(...)`. See [docs/widget-integration.md](./docs/widget-integration.md).
 - **Origin & Rate-Limit Security (`widgetSecurity.ts`, `widget.routes.ts`)**: Enforces `WIDGET_ALLOWED_ORIGINS` (CORS + `requireAuthorizedWidget`), public `WIDGET_PUBLIC_KEYS` validation, `WIDGET_RATE_LIMIT_MAX` abuse protection, Zod validation, and `Cross-Origin-Resource-Policy: cross-origin` script delivery without any API secrets in client scripts.
+
+### Personal AI Twin Knowledge Base & Gemini Integration
+- **Verified Identity & Portfolio Separation (`identity-seed.service.ts`, `supabase/seed.sql`, `system-prompt.ts`)**: Automatically seeds verified personal biography, education, skills, internships, certifications/goals, GitHub (`https://github.com/dhinesh8023`), LinkedIn, Instagram (`@jayavel_decorators_dpi`, `@jayavel_catering_dpi`), and distinguishes **Portfolio 1 – Previous Portfolio** (`https://dhinesh-profile-plum.vercel.app/`) vs **Portfolio 2 – Current Portfolio** (`https://dhinesh-jayavel-2.vercel.app/`).
+- **Verified Project Repositories & Deployments**: Seeds **Study Material** (`Study-Material` / `study-material-6gje.vercel.app`), **Internship Mini Builds** (`Intern_2`), **Campus-L-T** (`Campus-L-T` / `campus-l-t-liard.vercel.app`), **Jayavel Event Decorators** (`Jayavel-event-decorators`), and **Drive with Legal AI** (`Drive-with-Legal-using-AI` / `drive-legal-ai-gray.vercel.app`).
+- **Flexible Project Documentation Schema (`ProjectKnowledgeProfile`)**: Allows Dhinesh to add detailed problem statements, architecture, databases, features, contributions, and challenges anytime via Admin UI or API without modifying code; Gemini strictly avoids fabricating unprovided project fields.
 
 ### Pending (Upcoming Phases)
 - **3D Avatar Upgrade**: Three.js `.glb` + Real-Photo asset rendering upgrade (`apps/web`)

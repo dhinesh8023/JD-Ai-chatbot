@@ -4,6 +4,7 @@ import {
   KNOWLEDGE_CATEGORIES,
   type KnowledgeCategory,
   type KnowledgeItem,
+  type ProjectKnowledgeProfile,
   type VerificationStatus,
 } from '@jd-ai/shared';
 import { Badge, Button, Card, ErrorBanner, LoadingSpinner } from '@jd-ai/ui';
@@ -41,6 +42,7 @@ export function KnowledgeCrudSection({
     useState<VerificationStatus>('verified');
   const [formPublic, setFormPublic] = useState(true);
   const [formRagEnabled, setFormRagEnabled] = useState(true);
+  const [projectDraft, setProjectDraft] = useState<ProjectKnowledgeProfile>({});
 
   const categoryLabels = useMemo(() => {
     const map = new Map<string, string>();
@@ -89,6 +91,7 @@ export function KnowledgeCrudSection({
     setFormVerification('verified');
     setFormPublic(true);
     setFormRagEnabled(true);
+    setProjectDraft({});
     setShowForm(true);
   };
 
@@ -102,6 +105,7 @@ export function KnowledgeCrudSection({
     setFormVerification(item.verificationStatus);
     setFormPublic(item.isPublic);
     setFormRagEnabled(item.ragEnabled);
+    setProjectDraft(item.projectDetails ?? {});
     setShowForm(true);
   };
 
@@ -116,6 +120,15 @@ export function KnowledgeCrudSection({
         .map((t) => t.trim())
         .filter(Boolean);
 
+      const cleanedProjectDetails =
+        formCategory === 'projects'
+          ? {
+              ...projectDraft,
+              technologiesUsed: projectDraft.technologiesUsed?.filter(Boolean),
+              mainFeatures: projectDraft.mainFeatures?.filter(Boolean),
+            }
+          : null;
+
       if (editingId) {
         await adminApi.updateKnowledgeItem(editingId, {
           title: formTitle.trim(),
@@ -126,6 +139,7 @@ export function KnowledgeCrudSection({
           verificationStatus: formVerification,
           isPublic: formPublic,
           ragEnabled: formRagEnabled,
+          projectDetails: cleanedProjectDetails,
         });
       } else {
         await adminApi.createKnowledgeItem({
@@ -137,6 +151,7 @@ export function KnowledgeCrudSection({
           verificationStatus: formVerification,
           isPublic: formPublic,
           ragEnabled: formRagEnabled,
+          projectDetails: cleanedProjectDetails,
         });
       }
       setShowForm(false);
@@ -330,6 +345,117 @@ export function KnowledgeCrudSection({
                 </label>
               </div>
             </div>
+
+            {formCategory === 'projects' ? (
+              <details className="rounded-xl border border-white/10 bg-black/30 p-3.5 text-xs space-y-3">
+                <summary className="cursor-pointer font-semibold text-fuchsia-300">
+                  Structured Project Documentation Fields (Optional — Expand to Add Detailed Project Specs Later)
+                </summary>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                  <input
+                    type="text"
+                    value={projectDraft.githubUrl ?? ''}
+                    onChange={(e) => setProjectDraft({ ...projectDraft, githubUrl: e.target.value })}
+                    placeholder="GitHub Repository URL"
+                    className="rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-xs text-white"
+                  />
+                  <input
+                    type="text"
+                    value={projectDraft.liveUrl ?? ''}
+                    onChange={(e) => setProjectDraft({ ...projectDraft, liveUrl: e.target.value })}
+                    placeholder="Live Deployment URL"
+                    className="rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-xs text-white"
+                  />
+                  <input
+                    type="text"
+                    value={projectDraft.problemStatement ?? ''}
+                    onChange={(e) =>
+                      setProjectDraft({ ...projectDraft, problemStatement: e.target.value })
+                    }
+                    placeholder="Problem Statement"
+                    className="rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-xs text-white"
+                  />
+                  <input
+                    type="text"
+                    value={projectDraft.mainObjective ?? ''}
+                    onChange={(e) =>
+                      setProjectDraft({ ...projectDraft, mainObjective: e.target.value })
+                    }
+                    placeholder="Main Objective & Real-World Use Case"
+                    className="rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-xs text-white"
+                  />
+                  <input
+                    type="text"
+                    value={projectDraft.technologiesUsed?.join(', ') ?? ''}
+                    onChange={(e) =>
+                      setProjectDraft({
+                        ...projectDraft,
+                        technologiesUsed: e.target.value.split(',').map((s) => s.trim()),
+                      })
+                    }
+                    placeholder="Technologies & Frameworks (comma separated)"
+                    className="rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-xs text-white"
+                  />
+                  <input
+                    type="text"
+                    value={projectDraft.databaseDetails ?? ''}
+                    onChange={(e) =>
+                      setProjectDraft({ ...projectDraft, databaseDetails: e.target.value })
+                    }
+                    placeholder="Database Details"
+                    className="rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-xs text-white"
+                  />
+                  <input
+                    type="text"
+                    value={projectDraft.architecture ?? ''}
+                    onChange={(e) =>
+                      setProjectDraft({ ...projectDraft, architecture: e.target.value })
+                    }
+                    placeholder="Frontend & Backend Architecture"
+                    className="rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-xs text-white"
+                  />
+                  <input
+                    type="text"
+                    value={projectDraft.individualContributions ?? ''}
+                    onChange={(e) =>
+                      setProjectDraft({
+                        ...projectDraft,
+                        individualContributions: e.target.value,
+                      })
+                    }
+                    placeholder="Individual Contributions"
+                    className="rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-xs text-white"
+                  />
+                  <input
+                    type="text"
+                    value={projectDraft.challengesAndSolutions ?? ''}
+                    onChange={(e) =>
+                      setProjectDraft({
+                        ...projectDraft,
+                        challengesAndSolutions: e.target.value,
+                      })
+                    }
+                    placeholder="Challenges & Solutions"
+                    className="rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-xs text-white"
+                  />
+                  <select
+                    value={projectDraft.developmentStatus ?? 'pending_details'}
+                    onChange={(e) =>
+                      setProjectDraft({
+                        ...projectDraft,
+                        developmentStatus: e.target.value as ProjectKnowledgeProfile['developmentStatus'],
+                      })
+                    }
+                    className="rounded-xl border border-white/10 bg-[#111119] px-3 py-2 text-xs text-white"
+                  >
+                    <option value="pending_details">Pending Detailed Specs</option>
+                    <option value="completed">Completed</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="planned">Planned</option>
+                  </select>
+                </div>
+              </details>
+            ) : null}
 
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={() => setShowForm(false)}>

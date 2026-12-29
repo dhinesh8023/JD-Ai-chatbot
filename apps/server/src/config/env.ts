@@ -35,7 +35,7 @@ const envSchema = z.object({
   EMBEDDING_PROVIDER: z.enum(['gemini', 'openai', 'local']).default('gemini'),
   EMBEDDING_MODEL: z.string().optional().default(''),
   RAG_SIMILARITY_THRESHOLD: z.coerce.number().min(-1).max(1).default(0.22),
-  RAG_TOP_K: z.coerce.number().int().min(1).max(20).default(6),
+  RAG_TOP_K: z.coerce.number().int().min(1).max(20).default(8),
   EXTRA_LANGUAGES: z.string().optional().default('te:Telugu,ml:Malayalam,kn:Kannada'),
   GEMINI_API_KEY: z.string().optional().default(''),
   GEMINI_BASE_URL: z.string().optional().default(''),

@@ -8,6 +8,7 @@ import type {
   KnowledgeOverviewStats,
   KnowledgeSearchMatch,
   KnowledgeSearchResponse,
+  ProjectKnowledgeProfile,
   VerificationStatus,
 } from '@jd-ai/shared';
 import { AppError } from '../middleware/errorHandler.js';
@@ -47,12 +48,50 @@ function computeKeywordOverlap(query: string, text: string): number {
   return hits / qTokens.length;
 }
 
+function formatProjectDetailsForRag(details?: ProjectKnowledgeProfile | null): string {
+  if (!details) return '';
+  const lines: string[] = [];
+  if (details.developmentStatus) lines.push(`Development Status: ${details.developmentStatus}`);
+  if (details.githubUrl) lines.push(`GitHub Repository: ${details.githubUrl}`);
+  if (details.liveUrl) lines.push(`Live Website / Deployment URL: ${details.liveUrl}`);
+  if (details.screenshotsOrDemoUrl) {
+    lines.push(`Screenshots & Demonstrations: ${details.screenshotsOrDemoUrl}`);
+  }
+  if (details.overview) lines.push(`Project Overview: ${details.overview}`);
+  if (details.problemStatement) lines.push(`Problem Statement: ${details.problemStatement}`);
+  if (details.mainObjective) lines.push(`Main Objective: ${details.mainObjective}`);
+  if (details.realWorldUseCase) lines.push(`Real-World Use Case: ${details.realWorldUseCase}`);
+  if (details.technologiesUsed && details.technologiesUsed.length > 0) {
+    lines.push(`Technologies & Frameworks: ${details.technologiesUsed.join(', ')}`);
+  }
+  if (details.architecture) {
+    lines.push(`Frontend & Backend Architecture: ${details.architecture}`);
+  }
+  if (details.databaseDetails) lines.push(`Database Details: ${details.databaseDetails}`);
+  if (details.mainFeatures && details.mainFeatures.length > 0) {
+    lines.push(`Main Features & Functionalities: ${details.mainFeatures.join('; ')}`);
+  }
+  if (details.individualContributions) {
+    lines.push(`Individual Contributions: ${details.individualContributions}`);
+  }
+  if (details.challengesAndSolutions) {
+    lines.push(`Challenges & Solutions: ${details.challengesAndSolutions}`);
+  }
+  return lines.join('\n');
+}
+
 async function syncItemChunks(item: KnowledgeItem): Promise<number> {
   const store = getKnowledgeStore();
   const embeddingService = createEmbeddingService();
 
   const cleaned = cleanDocumentText(
-    [item.title, item.summary ?? '', item.content, item.tags.join(', ')]
+    [
+      item.title,
+      item.summary ?? '',
+      item.content,
+      formatProjectDetailsForRag(item.projectDetails),
+      item.tags.join(', '),
+    ]
       .filter(Boolean)
       .join('\n\n')
   );
@@ -157,6 +196,7 @@ export async function createKnowledgeItem(input: {
   allowPublicOverride?: boolean;
   ragEnabled?: boolean;
   sourceUrl?: string | null;
+  projectDetails?: ProjectKnowledgeProfile | null;
 }): Promise<KnowledgeItem> {
   const store = getKnowledgeStore();
   const now = new Date().toISOString();
@@ -174,6 +214,7 @@ export async function createKnowledgeItem(input: {
     allowPublicOverride: input.allowPublicOverride ?? false,
     ragEnabled: input.ragEnabled ?? true,
     sourceUrl: input.sourceUrl?.trim() || null,
+    projectDetails: input.projectDetails ?? null,
     chunkCount: 0,
     verifiedAt: verificationStatus === 'verified' ? now : null,
     createdAt: now,
@@ -198,6 +239,7 @@ export async function updateKnowledgeItem(
     allowPublicOverride: boolean;
     ragEnabled: boolean;
     sourceUrl: string | null;
+    projectDetails: ProjectKnowledgeProfile | null;
   }>
 ): Promise<KnowledgeItem> {
   const store = getKnowledgeStore();
@@ -212,7 +254,8 @@ export async function updateKnowledgeItem(
     (patch.content !== undefined && cleanDocumentText(patch.content) !== existing.content) ||
     (patch.title !== undefined && patch.title.trim() !== existing.title) ||
     (patch.summary !== undefined && (patch.summary?.trim() || null) !== existing.summary) ||
-    patch.tags !== undefined;
+    patch.tags !== undefined ||
+    patch.projectDetails !== undefined;
 
   const updated: KnowledgeItem = {
     ...existing,
@@ -232,6 +275,10 @@ export async function updateKnowledgeItem(
     ragEnabled: patch.ragEnabled ?? existing.ragEnabled,
     sourceUrl:
       patch.sourceUrl !== undefined ? patch.sourceUrl?.trim() || null : existing.sourceUrl,
+    projectDetails:
+      patch.projectDetails !== undefined
+        ? patch.projectDetails
+        : (existing.projectDetails ?? null),
     verifiedAt:
       nextVerification === 'verified'
         ? existing.verifiedAt ?? now
@@ -456,7 +503,9 @@ export async function searchKnowledge(params: {
       (row.similarity * 0.65 + keywordScore * 0.35).toFixed(4)
     );
 
-    if (combinedScore <= 0.05 && keywordScore === 0) {
+    const minSimWithoutKeyword =
+      queryEmbedding.provider === 'local-deterministic-768' ? 0.38 : 0.22;
+    if (keywordScore === 0 && row.similarity < minSimWithoutKeyword) {
       continue;
     }
 

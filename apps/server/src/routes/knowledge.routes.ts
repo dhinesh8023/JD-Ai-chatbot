@@ -39,6 +39,28 @@ const sourceCategoryIds = DOCUMENT_SOURCE_CATEGORIES.map((c) => c.id) as [
 ];
 const verificationEnum = z.enum(['verified', 'unverified', 'outdated', 'missing']);
 
+const projectDetailsSchema = z
+  .object({
+    overview: z.string().trim().max(4000).optional(),
+    problemStatement: z.string().trim().max(4000).optional(),
+    mainObjective: z.string().trim().max(4000).optional(),
+    realWorldUseCase: z.string().trim().max(4000).optional(),
+    technologiesUsed: z.array(z.string().trim().max(100)).max(50).optional(),
+    architecture: z.string().trim().max(4000).optional(),
+    databaseDetails: z.string().trim().max(4000).optional(),
+    mainFeatures: z.array(z.string().trim().max(500)).max(40).optional(),
+    individualContributions: z.string().trim().max(4000).optional(),
+    challengesAndSolutions: z.string().trim().max(4000).optional(),
+    githubUrl: z.string().trim().max(500).optional(),
+    liveUrl: z.string().trim().max(500).optional(),
+    screenshotsOrDemoUrl: z.string().trim().max(500).optional(),
+    developmentStatus: z
+      .enum(['completed', 'in_progress', 'planned', 'pending_details'])
+      .optional(),
+  })
+  .nullable()
+  .optional();
+
 const createItemSchema = z.object({
   title: z.string().trim().min(2, 'Title is required.').max(200),
   category: z.enum(categoryIds),
@@ -50,6 +72,7 @@ const createItemSchema = z.object({
   allowPublicOverride: z.boolean().optional().default(false),
   ragEnabled: z.boolean().optional().default(true),
   sourceUrl: z.string().trim().max(500).nullable().optional(),
+  projectDetails: projectDetailsSchema,
 });
 
 const updateItemSchema = createItemSchema.partial();

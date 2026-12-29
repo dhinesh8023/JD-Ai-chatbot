@@ -15,6 +15,7 @@ import type {
   KnowledgeCategory,
   KnowledgeDocument,
   KnowledgeItem,
+  ProjectKnowledgeProfile,
   VerificationStatus,
 } from '@jd-ai/shared';
 
@@ -161,6 +162,7 @@ export const adminApi = {
     allowPublicOverride?: boolean;
     ragEnabled?: boolean;
     sourceUrl?: string | null;
+    projectDetails?: ProjectKnowledgeProfile | null;
   }) =>
     adminFetch<{ item: KnowledgeItem }>('/api/admin/knowledge/items', {
       method: 'POST',

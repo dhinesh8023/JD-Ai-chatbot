@@ -27,12 +27,15 @@ import { getKnowledgeStore } from './knowledge-store.js';
 import { getRuntimeConfigSync } from './runtime-config.service.js';
 
 const KNOWN_TOPIC_PATTERNS: Array<{ pattern: RegExp; topic: string }> = [
-  { pattern: /campus\s+lost\s+and\s+found(\s+2\.0)?/i, topic: 'Campus Lost and Found' },
+  { pattern: /study[\s-]+material|6gje/i, topic: 'Study Material' },
+  { pattern: /intern[\s_]*2|internship\s+mini|mini\s+builds|mini\s+projects/i, topic: 'Internship Mini Builds' },
+  { pattern: /campus[\s-]+l[\s-]+t|campus\s+lost\s+and\s+found|lost\s+and\s+found/i, topic: 'Campus Lost and Found' },
+  { pattern: /jayavel[\s-]+event|jayavel\s+wedding|event\s+decorators/i, topic: 'Jayavel Event Decorators' },
+  { pattern: /drive[\s-]+(with[\s-]+)?legal/i, topic: 'Drive with Legal AI' },
+  { pattern: /previous\s+portfolio|current\s+portfolio|dhinesh-profile-plum|dhinesh-jayavel-2/i, topic: 'Portfolio Versions' },
   { pattern: /jd-ai|personal\s+ai\s+twin/i, topic: 'JD-AI Personal AI Twin' },
   { pattern: /careerpilot/i, topic: 'CareerPilot AI' },
-  { pattern: /drive\s+legal/i, topic: 'Drive Legal AI' },
   { pattern: /vayalvetri/i, topic: 'VayalVetri AI' },
-  { pattern: /jayavel\s+business/i, topic: 'Jayavel Business Platform' },
 ];
 
 export function detectQuestionLanguage(
@@ -98,12 +101,25 @@ export function classifyQuestionIntent(
     };
   }
 
-  if (/\b(project|projects|built|developed|app|website|campus lost|lost and found|jd-ai|portfolio)\b/.test(lower)) {
+  if (
+    /\b(project|projects|built|developed|study material|intern_2|mini builds|campus-l-t|campus lost|lost and found|jayavel event|decorators|drive with legal|drive legal|jd-ai)\b/.test(
+      lower
+    )
+  ) {
     return {
       intent: 'projects',
       targetCategories: ['projects', 'frameworks_and_libraries', 'technical_skills'],
       effectiveMode: 'professional',
       explicitTopic: matchedTopic ?? 'Projects',
+    };
+  }
+
+  if (/\b(contact|email|github|linkedin|instagram|social|reach|connect|link|links|portfolio|previous portfolio|current portfolio)\b/.test(lower)) {
+    return {
+      intent: 'contact_links',
+      targetCategories: ['portfolio_and_social_links', 'personal_introduction', 'projects'],
+      effectiveMode: 'professional',
+      explicitTopic: matchedTopic ?? 'Portfolio & Social Links',
     };
   }
 
@@ -145,15 +161,6 @@ export function classifyQuestionIntent(
       targetCategories: ['hobbies_and_interests', 'personal_introduction'],
       effectiveMode: 'personal',
       explicitTopic: 'Hobbies & Interests',
-    };
-  }
-
-  if (/\b(contact|email|github|linkedin|social|reach|connect|link|links)\b/.test(lower)) {
-    return {
-      intent: 'contact_links',
-      targetCategories: ['portfolio_and_social_links', 'personal_introduction'],
-      effectiveMode: 'professional',
-      explicitTopic: 'Portfolio & Social Links',
     };
   }
 
@@ -620,11 +627,19 @@ export async function prepareRagContext(params: {
       `${c.title} ${c.content}`,
       classification.intent === 'identity_intro'
     );
-    const categoryBoost = classification.targetCategories.includes(c.category)
+  const categoryBoost = classification.targetCategories.includes(c.category)
       ? 0.12
       : 0;
+    const topicTitleBoost =
+      contextResolved.activeTopic &&
+      c.title.toLowerCase().includes(contextResolved.activeTopic.toLowerCase())
+        ? 0.28
+        : 0;
     const relevance = Number(
-      Math.min(1, row.similarity * 0.55 + kwScore * 0.45 + categoryBoost).toFixed(4)
+      Math.min(
+        1,
+        row.similarity * 0.55 + kwScore * 0.45 + categoryBoost + topicTitleBoost
+      ).toFixed(4)
     );
 
     const threshold = runtimeCfg.rag.similarityThreshold;
@@ -663,7 +678,11 @@ export async function prepareRagContext(params: {
   }
 
   scored.sort((a, b) => b.relevance - a.relevance);
-  const selected = scored.slice(0, runtimeCfg.rag.topK);
+  const effectiveTopK =
+    classification.intent === 'projects'
+      ? Math.max(runtimeCfg.rag.topK, 8)
+      : runtimeCfg.rag.topK;
+  const selected = scored.slice(0, effectiveTopK);
 
   // Step 8: Conflict Detection & Context Construction
   const conflict = detectConflicts(
