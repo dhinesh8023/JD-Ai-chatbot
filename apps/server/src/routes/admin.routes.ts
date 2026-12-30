@@ -115,13 +115,9 @@ const configUpdateSchema = z.object({
     .optional(),
   avatar: z
     .object({
-      defaultMode: z.enum(['3d', 'photo']).optional(),
-      model3dUrl: z.string().trim().max(500).optional(),
-      model3dMobileUrl: z.string().trim().max(500).optional(),
-      animationsUrl: z.string().trim().max(500).optional(),
+      defaultMode: z.enum(['portrait-3d', 'photo', '3d']).optional(),
       realPhotoUrl: z.string().trim().max(500).optional(),
       avatarName: z.string().trim().max(120).optional(),
-      licenseNotice: z.string().trim().max(300).optional(),
     })
     .optional(),
   security: z
@@ -514,17 +510,18 @@ adminRouter.post(
 
 adminRouter.delete('/avatar/photo', async (req: AdminAuthenticatedRequest, res, next) => {
   try {
+    const defaultUrl = '/assets/portrait/dhinesh-portrait.jpg';
     const updated = await updateRuntimeConfig({
-      avatar: { realPhotoUrl: '' },
+      avatar: { realPhotoUrl: defaultUrl },
     });
     await recordAuditEvent({
       adminId: req.admin!.id,
       adminEmail: req.admin!.email,
-      action: 'avatar_photo_cleared',
+      action: 'avatar_photo_reset',
       resource: 'avatar',
       ipAddress: req.ip || 'unknown',
     });
-    res.status(200).json({ realPhotoUrl: null, config: updated });
+    res.status(200).json({ realPhotoUrl: defaultUrl, config: updated });
   } catch (err) {
     next(err);
   }

@@ -1,29 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
-import type {
-  AvatarAnimationState,
-  AvatarAssetConfig,
-  AvatarDisplayMode,
-  AvatarState,
+import {
+  DEFAULT_DHINESH_PORTRAIT_LANDMARKS,
+  type AvatarAnimationState,
+  type AvatarAssetConfig,
+  type AvatarDisplayMode,
+  type AvatarState,
 } from '@jd-ai/shared';
 import { ApiClientError, apiFetch } from '../../services/apiClient';
 
-const DEFAULT_AVATAR_CONFIG: AvatarAssetConfig = {
-  activeMode: '3d',
-  model3dUrl: '/assets/avatars/Business_Male_06.low.glb',
-  model3dMobileUrl: '/assets/avatars/Business_Male_06.low.glb',
-  animationsUrl: '/assets/avatars/rocketbox-anims-male.glb',
-  realPhotoUrl: null,
-  avatarName: 'Dhinesh Jayavel — 3D Digital Human',
-  licenseNotice:
-    'Microsoft Rocketbox rigged avatar & animations (MIT License, Copyright 2020 Microsoft)',
+const DEFAULT_PORTRAIT_CONFIG: AvatarAssetConfig = {
+  activeMode: 'portrait-3d',
+  model3dUrl: null,
+  realPhotoUrl: '/assets/portrait/dhinesh-portrait.jpg',
+  avatarName: 'Dhinesh Jayavel — 3D Talking Personal Photo',
+  landmarks: DEFAULT_DHINESH_PORTRAIT_LANDMARKS,
   voiceEnabled: true,
   lipSyncSupported: true,
-  phase: 'Phase 6B (Three.js + R3F Digital Human Avatar & Lip-Sync)',
+  phase: '3D Talking Personal Photo (Depth Portrait, Eye/Head Motion, TTS Lip-Sync)',
 };
 
 export function useAvatarModule() {
   const [state, setState] = useState<AvatarState>({
-    displayMode: '3d',
+    displayMode: 'portrait-3d',
     animationState: 'idle',
     isSpeaking: false,
     isListening: false,
@@ -31,7 +29,7 @@ export function useAvatarModule() {
     voiceReady: true,
   });
 
-  const [assetConfig, setAssetConfig] = useState<AvatarAssetConfig>(DEFAULT_AVATAR_CONFIG);
+  const [assetConfig, setAssetConfig] = useState<AvatarAssetConfig>(DEFAULT_PORTRAIT_CONFIG);
   const [configError, setConfigError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -40,28 +38,27 @@ export function useAvatarModule() {
       .then((cfg) => {
         if (!active) return;
         setAssetConfig({
-          ...DEFAULT_AVATAR_CONFIG,
+          ...DEFAULT_PORTRAIT_CONFIG,
           ...cfg,
-          model3dUrl: cfg.model3dUrl || DEFAULT_AVATAR_CONFIG.model3dUrl,
-          model3dMobileUrl:
-            cfg.model3dMobileUrl || cfg.model3dUrl || DEFAULT_AVATAR_CONFIG.model3dMobileUrl,
-          animationsUrl: cfg.animationsUrl ?? DEFAULT_AVATAR_CONFIG.animationsUrl,
+          realPhotoUrl: cfg.realPhotoUrl || DEFAULT_PORTRAIT_CONFIG.realPhotoUrl,
+          landmarks: cfg.landmarks ?? DEFAULT_PORTRAIT_CONFIG.landmarks,
         });
         setConfigError(null);
         setState((prev) => ({
           ...prev,
-          displayMode: cfg.activeMode,
+          displayMode: 'portrait-3d',
           voiceReady: cfg.voiceEnabled,
         }));
       })
       .catch((err: unknown) => {
         if (!active) return;
-        // When deployed without VITE_API_URL connected yet, continue cleanly with built-in 3D assets
         if (err instanceof ApiClientError && err.code === 'API_UNAVAILABLE') {
           setConfigError(null);
           return;
         }
-        setConfigError(err instanceof Error ? err.message : 'Unable to load avatar config.');
+        setConfigError(
+          err instanceof Error ? err.message : 'Unable to load talking portrait config.'
+        );
       });
 
     return () => {

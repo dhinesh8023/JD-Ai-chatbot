@@ -469,7 +469,7 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
             if (evt.type === 'meta') {
               setLastRagPreview(evt.ragDiagnostics);
             } else if (evt.type === 'delta') {
-              onAvatarStateChange?.('speaking');
+              onAvatarStateChange?.('thinking');
               setThreads((prev) =>
                 prev.map((t) => {
                   if (t.id !== targetId) return t;
@@ -519,7 +519,6 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
                   };
                 })
               );
-              onAvatarStateChange?.('speaking');
               onAssistantMessageComplete?.(finalResp.message);
               void refreshStatus();
               void refreshVisitorMemory();
@@ -623,7 +622,6 @@ export function useChatModule(options: UseChatModuleOptions = {}) {
               : t
           )
         );
-        onAvatarStateChange?.('speaking');
         onAssistantMessageComplete?.(res.message);
         void refreshStatus();
       } catch (err) {

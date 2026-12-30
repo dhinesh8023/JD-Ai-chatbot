@@ -66,6 +66,8 @@ export interface WorkspacePageProps {
   speechLocales: SpeechLocaleOption[];
   voiceError: string | null;
   sttSupported: boolean;
+  isMuted?: boolean;
+  onToggleMute?: () => void;
   onUpdateVoiceSettings: (patch: Partial<VoiceSettings>) => void;
   onStartRecording: (localeOverride?: string) => Promise<void>;
   onStopRecording: () => void;
@@ -126,6 +128,8 @@ export function WorkspacePage({
   speechLocales,
   voiceError,
   sttSupported,
+  isMuted = false,
+  onToggleMute,
   onUpdateVoiceSettings,
   onStartRecording,
   onStopRecording,
@@ -164,9 +168,29 @@ export function WorkspacePage({
             recordingStatus={recordingStatus}
             playbackStatus={playbackStatus}
             speechLocale={voiceSettings.speechLocale}
+            isMuted={isMuted}
+            latestAssistantMessage={
+              [...messages].reverse().find((m) => m.role === 'assistant' && m.content.trim()) ??
+              null
+            }
             lipSyncSignalRef={lipSyncSignalRef}
             onDisplayModeChange={onDisplayModeChange}
             onAnimationStateChange={onAnimationStateChange}
+            onPlayLatestResponse={() => {
+              const latest = [...messages]
+                .reverse()
+                .find((m) => m.role === 'assistant' && m.content.trim());
+              if (latest) {
+                void onSpeakText(latest.content, {
+                  messageId: latest.id,
+                  languageHint: latest.detectedLanguage,
+                });
+              }
+            }}
+            onPauseSpeech={onPauseSpeech}
+            onResumeSpeech={onResumeSpeech}
+            onStopSpeech={onStopSpeech}
+            onToggleMute={onToggleMute}
           />
         </div>
         <div className="xl:col-span-7 order-1 xl:order-2 min-w-0">

@@ -65,13 +65,8 @@ function defaultRuntimeConfig(): AdminSystemConfig {
     },
     avatar: {
       defaultMode: env.AVATAR_DEFAULT_MODE,
-      model3dUrl: env.AVATAR_3D_MODEL_URL,
-      model3dMobileUrl: env.AVATAR_3D_MOBILE_URL,
-      animationsUrl: env.AVATAR_ANIMATIONS_URL,
       realPhotoUrl: env.AVATAR_REAL_PHOTO_URL,
-      avatarName: 'Dhinesh Jayavel — 3D Digital Human',
-      licenseNotice:
-        'Microsoft Rocketbox rigged avatar & animations (MIT License, Copyright 2020 Microsoft)',
+      avatarName: 'Dhinesh Jayavel — 3D Talking Personal Photo',
     },
     security: {
       sessionTtlHours: env.ADMIN_SESSION_TTL_HOURS,

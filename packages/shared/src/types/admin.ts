@@ -133,12 +133,8 @@ export interface AdminSystemConfig {
   };
   avatar?: {
     defaultMode: AvatarDisplayMode;
-    model3dUrl: string;
-    model3dMobileUrl: string;
-    animationsUrl: string;
     realPhotoUrl: string;
     avatarName: string;
-    licenseNotice: string;
   };
   security: {
     sessionTtlHours: number;

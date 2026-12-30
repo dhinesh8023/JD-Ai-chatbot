@@ -46,12 +46,11 @@ Each phase follows a strict gate: **IMPLEMENT → TEST → RUN → PREVIEW → V
   - `GET /api/chat/languages` + dynamic selectors in `ChatWorkspace` and `PreferencesPage`.
   - `scripts/test-multilingual-phase5.mjs` evaluating English, Tamil, Thanglish, Hindi, Telugu, follow-ups, and manual overrides.
 
-## Phase 5B / 6+: 3D Avatar & Real-Photo Integration
-- **Goals**: Replace Phase 1 `AvatarStage` placeholder with a real interactive 3D avatar and uploaded photo switcher.
-- **Deliverables**:
-  - Three.js + `@react-three/fiber` + `@react-three/drei` lazy-loaded `.glb` human avatar with studio lighting, idle animation, subtle cursor tracking, and mouth/head animation hooks.
-  - Real-Photo display mode with smooth transition and speaking pulse indicator.
-  - WebGL fallback on low-end mobile devices and dynamic `avatar_assets` loading from Supabase Storage.
+## Phase 6B: 3D Talking Personal Photo *(Completed)*
+- **Goals**: Remove generic 3D mannequin avatar assets completely and replace with a **3D Talking Personal Photo** stage built from Dhinesh Jayavel's real uploaded personal photograph.
+- **Delivered**:
+  - `ThreeTalkingPortrait.tsx` (`Three.js` + `@react-three/fiber` + custom GLSL vertex/fragment shader) using calibrated facial landmarks on `/assets/portrait/dhinesh-portrait.jpg` with 3D anatomical depth relief, pointer tilt/parallax, organic blinking, subtle eye gaze, and head motion.
+  - Real-time TTS lip-sync (`lipSyncEngine.ts` + `useVoiceModule.ts`) strictly triggered after receiving a complete Gemini AI response (never during token streaming or while muted), with dedicated **Play / Pause / Mute** controls on `AvatarStage.tsx` and replaceable portrait uploads in Admin Dashboard.
 
 ## Phase 6: Voice Interaction & Speech Synchronization *(Completed)*
 - **Goals**: Hands-free microphone STT, configurable TTS playback, and avatar speech synchronization.

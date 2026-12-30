@@ -99,7 +99,7 @@ flowchart TB
 
 ### 2.1 Independent Frontend Modules (`apps/web`)
 - **Chat Module (`src/modules/chat/`)**: Owns message history state, personality mode (`auto` | `personal` | `professional`), language preference (`auto` | `en` | `ta` | `thanglish` | `hi`), and REST/SSE API communication. Emits lightweight state events (`onAvatarStateChange`) without importing any Three.js or avatar rendering code.
-- **Avatar Module (`src/modules/avatar/`)**: Owns `displayMode` (`3d` | `photo`), `animationState` (`idle` | `listening` | `thinking` | `speaking`), audio reactivity level, and Three.js / Real-Photo rendering.
+- **3D Talking Personal Photo Module (`src/modules/avatar/`)**: Owns `animationState` (`idle` | `listening` | `thinking` | `speaking`), calibrated portrait facial landmarks, and Three.js / GLSL 3D depth-relief rendering (`ThreeTalkingPortrait.tsx`) driven by Dhinesh Jayavel's real uploaded personal photograph (`dhinesh-portrait.jpg`) with blinking, eye gaze, subtle head movement, **Play / Pause / Mute** controls, and live TTS lip-sync.
 - **Workspace Orchestrator (`WorkspacePage.tsx`)**: Connects Chat events and Voice playback state to Avatar animations.
 
 ### 2.2 Public Website & Widget (`apps/web` & `apps/widget`) <-> `apps/server`
@@ -107,7 +107,7 @@ flowchart TB
 - `apps/widget` renders inside a Shadow DOM container via `<script src=".../jd-ai-widget.js" ...></script>` so host-site CSS (e.g., `dhinesh-portfolio`) never collides with widget styles.
 
 ### 2.3 Admin Dashboard (`apps/admin`) <-> `apps/server`
-- Authenticates via admin login (`POST /api/admin/auth/login`) and manages structured personal records, uploaded documents (`PDF`, `DOCX`, `TXT`), avatar `.glb`/photo assets, AI system prompts, voice configuration, conversation logs, and analytics.
+- Authenticates via admin login (`POST /api/admin/auth/login`) and manages structured personal records, uploaded documents (`PDF`, `DOCX`, `TXT`), uploaded personal portrait photograph (`POST /api/admin/avatar/photo`), AI system prompts, voice configuration, conversation logs, and analytics.
 - **All privileged database and storage writes run exclusively through `apps/server` using `SUPABASE_SERVICE_ROLE_KEY`.**
 
 ---

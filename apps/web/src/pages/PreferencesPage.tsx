@@ -211,9 +211,12 @@ export function PreferencesPage({
               </div>
               <input
                 type="checkbox"
-                checked={voiceSettings.autoSpeakResponses}
+                checked={voiceSettings.autoSpeakResponses && !voiceSettings.muted}
                 onChange={(e) =>
-                  onUpdateVoiceSettings({ autoSpeakResponses: e.target.checked })
+                  onUpdateVoiceSettings({
+                    autoSpeakResponses: e.target.checked,
+                    muted: !e.target.checked,
+                  })
                 }
                 className="h-4 w-4 accent-fuchsia-500"
               />

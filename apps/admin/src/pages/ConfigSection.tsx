@@ -136,7 +136,7 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
               : kind === 'ai_model'
                 ? 'AI Provider, Model & RAG Settings'
                 : kind === 'avatar_settings'
-                  ? '3D Human Avatar & Owner Portrait'
+                  ? '3D Talking Personal Photo'
                   : kind === 'voice_settings'
                     ? 'Voice Interaction Settings'
                     : 'Multilingual & Language Settings'}
@@ -581,29 +581,7 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs text-zinc-400 mb-1">
-                  Default Display Mode
-                </label>
-                <select
-                  value={config.avatar.defaultMode}
-                  onChange={(e) =>
-                    setConfig({
-                      ...config,
-                      avatar: {
-                        ...config.avatar!,
-                        defaultMode: e.target.value as '3d' | 'photo',
-                      },
-                    })
-                  }
-                  className="w-full rounded-xl border border-white/10 bg-[#111119] px-3 py-2 text-sm text-white"
-                >
-                  <option value="3d">3D Digital Human (.glb)</option>
-                  <option value="photo">Real Portrait Photograph</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">
-                  Avatar Title / Label
+                  Portrait Title / Identity Label
                 </label>
                 <input
                   type="text"
@@ -620,61 +598,7 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
 
               <div>
                 <label className="block text-xs text-zinc-400 mb-1">
-                  Desktop 3D Model (.glb URL or path)
-                </label>
-                <input
-                  type="text"
-                  value={config.avatar.model3dUrl}
-                  onChange={(e) =>
-                    setConfig({
-                      ...config,
-                      avatar: { ...config.avatar!, model3dUrl: e.target.value },
-                    })
-                  }
-                  placeholder="/assets/avatars/Business_Male_06.low.glb"
-                  className="w-full rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-sm text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">
-                  Mobile / Lightweight 3D Model (.glb URL or path)
-                </label>
-                <input
-                  type="text"
-                  value={config.avatar.model3dMobileUrl}
-                  onChange={(e) =>
-                    setConfig({
-                      ...config,
-                      avatar: { ...config.avatar!, model3dMobileUrl: e.target.value },
-                    })
-                  }
-                  placeholder="/assets/avatars/Business_Male_06.low.glb"
-                  className="w-full rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-sm text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">
-                  Animation Clips Asset (.glb URL or empty for embedded clips)
-                </label>
-                <input
-                  type="text"
-                  value={config.avatar.animationsUrl}
-                  onChange={(e) =>
-                    setConfig({
-                      ...config,
-                      avatar: { ...config.avatar!, animationsUrl: e.target.value },
-                    })
-                  }
-                  placeholder="/assets/avatars/rocketbox-anims-male.glb"
-                  className="w-full rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-sm text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">
-                  Real Portrait Photo URL (or upload below)
+                  Personal Photograph URL (defaults to Dhinesh&apos;s photo)
                 </label>
                 <input
                   type="text"
@@ -685,7 +609,7 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
                       avatar: { ...config.avatar!, realPhotoUrl: e.target.value },
                     })
                   }
-                  placeholder="/api/avatar/photo/... or https://..."
+                  placeholder="/assets/portrait/dhinesh-portrait.jpg"
                   className="w-full rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-sm text-white"
                 />
               </div>
@@ -694,10 +618,10 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
               <div>
                 <p className="text-xs font-medium text-white">
-                  Upload Real Owner Portrait (JPG / PNG / WEBP, max 5MB)
+                  Upload Replacement Personal Photograph (JPG / PNG / WEBP, max 5MB)
                 </p>
                 <p className="text-[11px] text-zinc-400">
-                  Displayed when visitors toggle Real Photo mode on the public JD-AI stage.
+                  Used as the identity texture inside JD-AI&apos;s 3D Talking Personal Photo stage with depth parallax, blinking, and TTS lip-sync.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -712,7 +636,8 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
                     className="hidden"
                   />
                 </label>
-                {config.avatar.realPhotoUrl ? (
+                {config.avatar.realPhotoUrl &&
+                config.avatar.realPhotoUrl !== '/assets/portrait/dhinesh-portrait.jpg' ? (
                   <Button
                     type="button"
                     variant="ghost"
@@ -721,7 +646,7 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
                     onClick={() => void handleClearPhoto()}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    <span>Clear Photo</span>
+                    <span>Restore Default Photo</span>
                   </Button>
                 ) : null}
               </div>

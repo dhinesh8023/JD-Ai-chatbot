@@ -134,6 +134,8 @@ export function App() {
           speechLocales={voice.speechLocales}
           voiceError={voice.voiceError}
           sttSupported={voice.sttSupported}
+          isMuted={voice.isMuted}
+          onToggleMute={voice.toggleMute}
           onUpdateVoiceSettings={voice.updateSettings}
           onStartRecording={voice.startRecording}
           onStopRecording={voice.stopRecording}

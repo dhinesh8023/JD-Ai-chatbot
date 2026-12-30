@@ -12,11 +12,12 @@ import { buildApiUrl } from '../../config/env';
 import { ApiClientError, apiFetch, apiUpload } from '../../services/apiClient';
 import type { LiveLipSyncSignal } from '../avatar/lipSyncEngine';
 
-const VOICE_SETTINGS_STORAGE_KEY = 'jd_ai_voice_settings';
+const VOICE_SETTINGS_STORAGE_KEY = 'jd_ai_voice_settings_v2';
 
 const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   speechLocale: 'en-IN',
-  autoSpeakResponses: false,
+  autoSpeakResponses: true,
+  muted: false,
   ttsSpeed: 1,
   selectedVoiceURI: '',
 };
@@ -72,15 +73,24 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
 
 function loadSavedVoiceSettings(): VoiceSettings {
   try {
-    const raw = localStorage.getItem(VOICE_SETTINGS_STORAGE_KEY);
+    const raw =
+      localStorage.getItem(VOICE_SETTINGS_STORAGE_KEY) ??
+      localStorage.getItem('jd_ai_voice_settings');
     if (!raw) return DEFAULT_VOICE_SETTINGS;
+    const isLegacyV1 = !localStorage.getItem(VOICE_SETTINGS_STORAGE_KEY);
     const parsed = JSON.parse(raw) as Partial<VoiceSettings>;
+    const muted = Boolean(parsed.muted ?? false);
     return {
       speechLocale:
         typeof parsed.speechLocale === 'string' && parsed.speechLocale.trim()
           ? parsed.speechLocale
           : DEFAULT_VOICE_SETTINGS.speechLocale,
-      autoSpeakResponses: Boolean(parsed.autoSpeakResponses),
+      autoSpeakResponses: isLegacyV1
+        ? true
+        : parsed.autoSpeakResponses !== undefined
+          ? Boolean(parsed.autoSpeakResponses) && !muted
+          : !muted,
+      muted,
       ttsSpeed:
         typeof parsed.ttsSpeed === 'number' && parsed.ttsSpeed >= 0.5 && parsed.ttsSpeed <= 2
           ? parsed.ttsSpeed
@@ -313,10 +323,17 @@ export function useVoiceModule(options: UseVoiceModuleOptions = {}) {
   const speakText = useCallback(
     async (
       rawText: string,
-      speakOptions?: { messageId?: string; languageHint?: string }
+      speakOptions?: { messageId?: string; languageHint?: string; isAutoSpeak?: boolean }
     ) => {
       const cleaned = cleanSpeechText(rawText);
-      if (!cleaned) return;
+      if (!cleaned) {
+        onAvatarStateChange?.('idle');
+        return;
+      }
+      if (speakOptions?.isAutoSpeak && settingsRef.current.muted) {
+        onAvatarStateChange?.('idle');
+        return;
+      }
 
       stopPlayback();
       intentionalStopSpeechRef.current = false;
@@ -526,6 +543,11 @@ export function useVoiceModule(options: UseVoiceModuleOptions = {}) {
             evt.error === 'interrupted' ||
             evt.error === 'canceled'
           ) {
+            return;
+          }
+          if (speakOptions?.isAutoSpeak && evt.error === 'not-allowed') {
+            setPlaybackStatus('idle');
+            onAvatarStateChange?.('idle');
             return;
           }
           setPlaybackStatus('error');
@@ -805,6 +827,17 @@ export function useVoiceModule(options: UseVoiceModuleOptions = {}) {
     setPlaybackStatus((prev) => (prev === 'error' ? 'idle' : prev));
   }, []);
 
+  const toggleMute = useCallback(() => {
+    const nextMuted = !settingsRef.current.muted;
+    if (nextMuted) {
+      stopPlayback();
+    }
+    updateSettings({
+      muted: nextMuted,
+      autoSpeakResponses: !nextMuted,
+    });
+  }, [stopPlayback, updateSettings]);
+
   const handleAssistantMessageComplete = useCallback(
     (msg: ChatMessage) => {
       if (idleReleaseTimerRef.current !== null) {
@@ -812,21 +845,20 @@ export function useVoiceModule(options: UseVoiceModuleOptions = {}) {
         idleReleaseTimerRef.current = null;
       }
 
-      if (settingsRef.current.autoSpeakResponses && msg.content.trim()) {
+      if (
+        !settingsRef.current.muted &&
+        settingsRef.current.autoSpeakResponses &&
+        msg.content.trim()
+      ) {
         void speakText(msg.content, {
           messageId: msg.id,
           languageHint: msg.detectedLanguage,
+          isAutoSpeak: true,
         });
         return;
       }
 
-      // Return avatar smoothly from speaking stream gesture back to idle when TTS is off
-      idleReleaseTimerRef.current = window.setTimeout(() => {
-        idleReleaseTimerRef.current = null;
-        if (lipSyncSignalRef.current.playbackStatus !== 'playing') {
-          onAvatarStateChange?.('idle');
-        }
-      }, 1100);
+      onAvatarStateChange?.('idle');
     },
     [onAvatarStateChange, speakText]
   );
@@ -861,6 +893,8 @@ export function useVoiceModule(options: UseVoiceModuleOptions = {}) {
     ttsSupported,
     speechLocales: voiceConfig?.stt.supportedLocales ?? SPEECH_LOCALES,
     lipSyncSignalRef,
+    isMuted: Boolean(settings.muted),
+    toggleMute,
     startRecording,
     stopRecording,
     cancelRecording,

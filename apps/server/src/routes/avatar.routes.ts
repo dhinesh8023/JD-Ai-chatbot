@@ -2,7 +2,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Router } from 'express';
-import type { AvatarAssetConfig } from '@jd-ai/shared';
+import {
+  DEFAULT_DHINESH_PORTRAIT_LANDMARKS,
+  type AvatarAssetConfig,
+} from '@jd-ai/shared';
 import { env } from '../config/env.js';
 import { getRuntimeConfig } from '../services/runtime-config.service.js';
 
@@ -24,36 +27,23 @@ export const avatarRouter = Router();
 avatarRouter.get('/config', async (_req, res, next) => {
   try {
     const runtime = await getRuntimeConfig();
-    const avatarCfg = runtime.avatar;
+    const portraitCfg = runtime.avatar;
 
-    const model3dUrl =
-      avatarCfg?.model3dUrl?.trim() ||
-      env.AVATAR_3D_MODEL_URL ||
-      '/assets/avatars/Business_Male_06.low.glb';
-    const model3dMobileUrl =
-      avatarCfg?.model3dMobileUrl?.trim() ||
-      env.AVATAR_3D_MOBILE_URL ||
-      model3dUrl;
-    const animationsUrl =
-      avatarCfg?.animationsUrl?.trim() ||
-      env.AVATAR_ANIMATIONS_URL ||
-      '/assets/avatars/rocketbox-anims-male.glb';
     const realPhotoUrl =
-      avatarCfg?.realPhotoUrl?.trim() || env.AVATAR_REAL_PHOTO_URL || null;
+      portraitCfg?.realPhotoUrl?.trim() ||
+      env.AVATAR_REAL_PHOTO_URL ||
+      '/assets/portrait/dhinesh-portrait.jpg';
 
     const config: AvatarAssetConfig = {
-      activeMode: avatarCfg?.defaultMode ?? env.AVATAR_DEFAULT_MODE,
-      model3dUrl,
-      model3dMobileUrl,
-      animationsUrl,
+      activeMode: 'portrait-3d',
+      model3dUrl: null,
       realPhotoUrl,
-      avatarName: avatarCfg?.avatarName || 'Dhinesh Jayavel — 3D Digital Human',
-      licenseNotice:
-        avatarCfg?.licenseNotice ||
-        'Microsoft Rocketbox rigged avatar & animations (MIT License, Copyright 2020 Microsoft)',
+      avatarName:
+        portraitCfg?.avatarName || 'Dhinesh Jayavel — 3D Talking Personal Photo',
+      landmarks: DEFAULT_DHINESH_PORTRAIT_LANDMARKS,
       voiceEnabled: true,
       lipSyncSupported: true,
-      phase: 'Phase 6B (Three.js + R3F Digital Human Avatar & Lip-Sync)',
+      phase: '3D Talking Personal Photo (Depth Portrait, Eye/Head Motion, TTS Lip-Sync)',
     };
 
     res.setHeader('Cache-Control', 'no-cache');
@@ -77,7 +67,7 @@ avatarRouter.get('/photo/:filename', async (req, res, next) => {
     ) {
       res.status(400).json({
         success: false,
-        error: { code: 'INVALID_AVATAR_PHOTO', message: 'Invalid avatar image path.' },
+        error: { code: 'INVALID_AVATAR_PHOTO', message: 'Invalid portrait image path.' },
       });
       return;
     }
@@ -92,7 +82,7 @@ avatarRouter.get('/photo/:filename', async (req, res, next) => {
     if (!bytes) {
       res.status(404).json({
         success: false,
-        error: { code: 'AVATAR_PHOTO_NOT_FOUND', message: 'Avatar photograph not found.' },
+        error: { code: 'AVATAR_PHOTO_NOT_FOUND', message: 'Portrait photograph not found.' },
       });
       return;
     }

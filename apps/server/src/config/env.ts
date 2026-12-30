@@ -53,20 +53,11 @@ const envSchema = z.object({
   TTS_BASE_URL: z.string().optional().default('https://api.openai.com/v1'),
   TTS_API_KEY: z.string().optional().default(''),
 
-  AVATAR_DEFAULT_MODE: z.enum(['3d', 'photo']).default('3d'),
-  AVATAR_3D_MODEL_URL: z
+  AVATAR_DEFAULT_MODE: z.enum(['portrait-3d', 'photo', '3d']).default('portrait-3d'),
+  AVATAR_REAL_PHOTO_URL: z
     .string()
     .optional()
-    .default('/assets/avatars/Business_Male_06.low.glb'),
-  AVATAR_3D_MOBILE_URL: z
-    .string()
-    .optional()
-    .default('/assets/avatars/Business_Male_06.low.glb'),
-  AVATAR_ANIMATIONS_URL: z
-    .string()
-    .optional()
-    .default('/assets/avatars/rocketbox-anims-male.glb'),
-  AVATAR_REAL_PHOTO_URL: z.string().optional().default(''),
+    .default('/assets/portrait/dhinesh-portrait.jpg'),
 
   ADMIN_EMAIL: z.string().email().default('admin@jd-ai.local'),
   ADMIN_PASSWORD: z.string().optional().default(''),

@@ -32,6 +32,7 @@ export const SPEECH_LOCALES: SpeechLocaleOption[] = [
 export interface VoiceSettings {
   speechLocale: string;
   autoSpeakResponses: boolean;
+  muted?: boolean;
   ttsSpeed: number;
   selectedVoiceURI: string;
 }

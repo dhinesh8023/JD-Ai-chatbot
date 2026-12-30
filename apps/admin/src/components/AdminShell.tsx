@@ -82,7 +82,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'ai_personality', label: 'AI Personality Settings', icon: Bot },
       { id: 'ai_model', label: 'AI Model Settings', icon: Cpu },
-      { id: 'avatar_settings', label: 'Avatar & Media Assets', icon: Sparkles },
+      { id: 'avatar_settings', label: '3D Talking Portrait', icon: Sparkles },
       { id: 'voice_settings', label: 'Voice Settings', icon: Mic },
       { id: 'language_settings', label: 'Language Settings', icon: Globe },
       { id: 'security_settings', label: 'Security Settings', icon: Lock },
