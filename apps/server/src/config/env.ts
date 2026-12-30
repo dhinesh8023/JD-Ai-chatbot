@@ -9,8 +9,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootEnvPath = path.resolve(__dirname, '../../../../.env');
 const serverEnvPath = path.resolve(__dirname, '../../.env');
 
-dotenv.config({ path: rootEnvPath });
-dotenv.config({ path: serverEnvPath, override: true });
+if (process.env.NODE_ENV !== 'test') {
+  dotenv.config({ path: rootEnvPath });
+  dotenv.config({ path: serverEnvPath, override: true });
+}
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),

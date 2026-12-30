@@ -61,7 +61,7 @@ export class GeminiProviderAdapter implements AIProvider {
 
   constructor(config: GeminiAdapterConfig = {}) {
     this.apiKey = config.apiKey?.trim() || undefined;
-    this.defaultModel = config.defaultModel?.trim() || 'gemini-2.5-flash';
+    this.defaultModel = config.defaultModel?.trim() || 'gemini-3.5-flash-lite';
     this.baseUrl = (
       config.baseUrl?.trim() || 'https://generativelanguage.googleapis.com/v1beta'
     ).replace(/\/$/, '');

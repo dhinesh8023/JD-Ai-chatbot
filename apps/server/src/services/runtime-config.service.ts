@@ -19,7 +19,7 @@ function defaultRuntimeConfig(): AdminSystemConfig {
       provider: env.AI_PROVIDER,
       model:
         env.AI_MODEL ||
-        (env.AI_PROVIDER === 'openai' ? 'gpt-4o-mini' : 'gemini-2.5-flash'),
+        (env.AI_PROVIDER === 'openai' ? 'gpt-4o-mini' : 'gemini-3.5-flash-lite'),
       systemPromptOverride: '',
       temperature: env.AI_TEMPERATURE,
       maxTokens: env.AI_MAX_TOKENS,

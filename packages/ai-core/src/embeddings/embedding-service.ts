@@ -121,7 +121,7 @@ export class EmbeddingService {
     if (this.preferredProvider === 'gemini' && this.geminiApiKey) {
       return {
         provider: 'gemini',
-        model: this.model || 'text-embedding-004',
+        model: this.model || 'gemini-embedding-001',
         isSemanticModel: true,
         dimensions: EMBEDDING_DIMENSIONS,
       };
