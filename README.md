@@ -9,7 +9,7 @@
 - **Grounded RAG Digital Twin (`@jd-ai/ai-core`, `apps/server`)**: Hybrid pgvector semantic + keyword retrieval across 13 knowledge categories, strict verification/privacy gating, conflicting-fact detection (e.g., CGPA reconciliation), source attribution, and anti-hallucination guardrails.
 - **Multilingual Intelligence**: Automatic detection and consistent cross-lingual retrieval across **English**, **Tamil**, **Thanglish**, **Hindi**, and extra configurable languages (`EXTRA_LANGUAGES`), preserving follow-up language & technical facts.
 - **Conversation Memory & Streaming**: SSE real-time streaming (`POST /api/chat/stream`), conversation persistence, search, inline rename, clear/delete, feedback (`up`/`down`), regenerate, stop generation, and strictly isolated opt-in visitor memory.
-- **Interactive Avatar & Voice Interaction**: 3D / Real-Photo display mode stage synchronized with microphone **Speech-to-Text** (`en-IN`, `en-US`, `ta-IN`, `hi-IN`) and **Text-to-Speech** playback controls (Web Speech baseline + optional OpenAI/Groq/ElevenLabs).
+- **Interactive 3D Digital Human Avatar & Voice Interaction**: MIT-licensed rigged 3D human `.glb` avatar (`Three.js`, `@react-three/fiber`, `@react-three/drei`, `rocketbox-threejs`) featuring eye blinking, pointer gaze/head tracking, `idle`/`listening`/`thinking`/`speaking` skeletal animation states, real-time viseme lip-sync, and 1-click **3D Avatar <-> Real Photo** toggle synced with **Speech-to-Text** and **Text-to-Speech** playback.
 - **Private Admin Control Center (`apps/admin`)**: Salted `scrypt` login, HttpOnly cookies + Bearer tokens, zero public registration, 16+ management sections, live AI model/RAG/voice configuration, AI Testing Playground, Monitoring dashboard, and secret-free JSON backup export.
 - **Embeddable Shadow DOM Widget (`apps/widget`)**: Zero-dependency `~20.7 kB` IIFE script (`jd-ai-widget.js`) with origin/widgetKey security, SSE streaming, multilingual + voice support, dark/light theming, and mobile viewport adaptation.
 - **Security & Performance**: Recursive XSS/prototype sanitization, Helmet headers, tiered rate limiters, prompt injection blocking & credential output redaction, LRU+TTL embedding caching, API pagination, `React.lazy()` route splitting, and responsive layouts (`320px`–`1920px`).
@@ -42,7 +42,7 @@ JD-AI/
 
 ## Technology Stack
 
-- **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS, Lucide React
+- **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS, Three.js, React Three Fiber, Drei, Lucide React
 - **Backend:** Node.js (`>= 20`), Express 5, TypeScript, Zod, Helmet, Multer, `express-rate-limit`
 - **Database & Storage:** Supabase PostgreSQL, `pgvector` (`768d` HNSW + composite indexes), Row Level Security (RLS), Private Storage bucket (`knowledge-documents`)
 - **AI & Voice:** Google Gemini / OpenAI REST adapters, Hybrid RAG, `pdf-parse`, `mammoth`, Web Speech API (+ optional Whisper / ElevenLabs)

@@ -1,3 +1,4 @@
+import type { AvatarDisplayMode } from './avatar.js';
 import type {
   ChatMessage,
   Conversation,
@@ -130,6 +131,15 @@ export interface AdminSystemConfig {
     welcomeSubtitle: string;
     publicChatEnabled: boolean;
   };
+  avatar?: {
+    defaultMode: AvatarDisplayMode;
+    model3dUrl: string;
+    model3dMobileUrl: string;
+    animationsUrl: string;
+    realPhotoUrl: string;
+    avatarName: string;
+    licenseNotice: string;
+  };
   security: {
     sessionTtlHours: number;
     rateLimitMax: number;
@@ -162,6 +172,7 @@ export type AdminSystemConfigUpdate = Partial<{
     >
   >;
   website: Partial<AdminSystemConfig['website']>;
+  avatar: Partial<NonNullable<AdminSystemConfig['avatar']>>;
   security: Partial<
     Pick<
       AdminSystemConfig['security'],

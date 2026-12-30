@@ -10,6 +10,7 @@ import {
 } from '@jd-ai/shared';
 import { buildApiUrl } from '../../config/env';
 import { ApiClientError, apiFetch, apiUpload } from '../../services/apiClient';
+import type { LiveLipSyncSignal } from '../avatar/lipSyncEngine';
 
 const VOICE_SETTINGS_STORAGE_KEY = 'jd_ai_voice_settings';
 
@@ -162,11 +163,22 @@ export function useVoiceModule(options: UseVoiceModuleOptions = {}) {
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRafRef = useRef<number | null>(null);
+  const idleReleaseTimerRef = useRef<number | null>(null);
   const intentionalCancelRef = useRef(false);
   const intentionalStopSpeechRef = useRef(false);
   const hadRecognitionErrorRef = useRef(false);
   const finalTranscriptRef = useRef('');
   const interimTranscriptRef = useRef('');
+  const lipSyncSignalRef = useRef<LiveLipSyncSignal>({
+    level: 0,
+    text: '',
+    currentWord: '',
+    wordUpdatedAt: 0,
+    playbackStatus: 'idle',
+    animationState: 'idle',
+  });
 
   const browserSttSupported = Boolean(getSpeechRecognitionCtor());
   const browserTtsSupported =
@@ -228,6 +240,14 @@ export function useVoiceModule(options: UseVoiceModuleOptions = {}) {
   }, []);
 
   const cleanupAudioElement = useCallback(() => {
+    if (analyserRafRef.current !== null) {
+      cancelAnimationFrame(analyserRafRef.current);
+      analyserRafRef.current = null;
+    }
+    if (audioContextRef.current) {
+      void audioContextRef.current.close().catch(() => {});
+      audioContextRef.current = null;
+    }
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.src = '';
@@ -237,14 +257,22 @@ export function useVoiceModule(options: UseVoiceModuleOptions = {}) {
       URL.revokeObjectURL(audioUrlRef.current);
       audioUrlRef.current = null;
     }
+    lipSyncSignalRef.current.level = 0;
+    lipSyncSignalRef.current.currentWord = '';
   }, []);
 
   const stopPlayback = useCallback(() => {
     intentionalStopSpeechRef.current = true;
+    if (idleReleaseTimerRef.current !== null) {
+      window.clearTimeout(idleReleaseTimerRef.current);
+      idleReleaseTimerRef.current = null;
+    }
     if (browserTtsSupported) {
       window.speechSynthesis.cancel();
     }
     cleanupAudioElement();
+    lipSyncSignalRef.current.playbackStatus = 'idle';
+    lipSyncSignalRef.current.text = '';
     setPlaybackStatus('idle');
     setSpeakingMessageId(null);
     setActiveSpokenText('');
@@ -335,16 +363,67 @@ export function useVoiceModule(options: UseVoiceModuleOptions = {}) {
           audioRef.current = audio;
 
           audio.onplay = () => {
+            lipSyncSignalRef.current.playbackStatus = 'playing';
+            lipSyncSignalRef.current.text = cleaned;
             setPlaybackStatus('playing');
             onAvatarStateChange?.('speaking');
+
+            try {
+              const AudioCtx =
+                window.AudioContext ||
+                (window as unknown as { webkitAudioContext?: typeof AudioContext })
+                  .webkitAudioContext;
+              if (AudioCtx && !audioContextRef.current) {
+                const ctx = new AudioCtx();
+                const src = ctx.createMediaElementSource(audio);
+                const analyser = ctx.createAnalyser();
+                analyser.fftSize = 256;
+                src.connect(analyser);
+                analyser.connect(ctx.destination);
+                audioContextRef.current = ctx;
+
+                const data = new Uint8Array(analyser.fftSize);
+                const words = cleaned.split(/\s+/).filter(Boolean);
+                const sample = () => {
+                  if (!audioRef.current || audioRef.current.paused || audioRef.current.ended) {
+                    lipSyncSignalRef.current.level = 0;
+                    return;
+                  }
+                  analyser.getByteTimeDomainData(data);
+                  let sumSq = 0;
+                  for (let i = 0; i < data.length; i += 1) {
+                    const norm = ((data[i] ?? 128) - 128) / 128;
+                    sumSq += norm * norm;
+                  }
+                  const rms = Math.sqrt(sumSq / data.length);
+                  lipSyncSignalRef.current.level = Math.min(1, rms * 3.8);
+                  if (words.length > 0 && audio.duration > 0) {
+                    const ratio = Math.min(0.999, audio.currentTime / audio.duration);
+                    lipSyncSignalRef.current.currentWord =
+                      words[Math.floor(ratio * words.length)] ?? '';
+                    lipSyncSignalRef.current.wordUpdatedAt = performance.now();
+                  }
+                  analyserRafRef.current = requestAnimationFrame(sample);
+                };
+                analyserRafRef.current = requestAnimationFrame(sample);
+              }
+            } catch {
+              // Fallback rhythmic envelope handles environments blocking WebAudio graph
+            }
           };
           audio.onpause = () => {
             if (!intentionalStopSpeechRef.current && !audio.ended) {
+              lipSyncSignalRef.current.playbackStatus = 'paused';
+              lipSyncSignalRef.current.level = 0;
               setPlaybackStatus('paused');
               onAvatarStateChange?.('idle');
             }
           };
           audio.onended = () => {
+            lipSyncSignalRef.current.playbackStatus = 'idle';
+            lipSyncSignalRef.current.level = 0;
+            lipSyncSignalRef.current.text = '';
+            lipSyncSignalRef.current.currentWord = '';
             setPlaybackStatus('idle');
             setSpeakingMessageId(null);
             setActiveSpokenText('');
@@ -404,18 +483,38 @@ export function useVoiceModule(options: UseVoiceModuleOptions = {}) {
         }
 
         utterance.onstart = () => {
+          lipSyncSignalRef.current.playbackStatus = 'playing';
+          lipSyncSignalRef.current.text = cleaned;
+          lipSyncSignalRef.current.wordUpdatedAt = performance.now();
           setPlaybackStatus('playing');
           onAvatarStateChange?.('speaking');
         };
+        utterance.onboundary = (evt: SpeechSynthesisEvent) => {
+          const start = typeof evt.charIndex === 'number' ? evt.charIndex : 0;
+          const rest = cleaned.slice(start);
+          const match = rest.match(/^\S+/);
+          if (match?.[0]) {
+            lipSyncSignalRef.current.currentWord = match[0];
+            lipSyncSignalRef.current.wordUpdatedAt = performance.now();
+            lipSyncSignalRef.current.level = 0.72;
+          }
+        };
         utterance.onpause = () => {
+          lipSyncSignalRef.current.playbackStatus = 'paused';
+          lipSyncSignalRef.current.level = 0;
           setPlaybackStatus('paused');
           onAvatarStateChange?.('idle');
         };
         utterance.onresume = () => {
+          lipSyncSignalRef.current.playbackStatus = 'playing';
           setPlaybackStatus('playing');
           onAvatarStateChange?.('speaking');
         };
         utterance.onend = () => {
+          lipSyncSignalRef.current.playbackStatus = 'idle';
+          lipSyncSignalRef.current.level = 0;
+          lipSyncSignalRef.current.text = '';
+          lipSyncSignalRef.current.currentWord = '';
           setPlaybackStatus('idle');
           setSpeakingMessageId(null);
           setActiveSpokenText('');
@@ -708,14 +807,28 @@ export function useVoiceModule(options: UseVoiceModuleOptions = {}) {
 
   const handleAssistantMessageComplete = useCallback(
     (msg: ChatMessage) => {
+      if (idleReleaseTimerRef.current !== null) {
+        window.clearTimeout(idleReleaseTimerRef.current);
+        idleReleaseTimerRef.current = null;
+      }
+
       if (settingsRef.current.autoSpeakResponses && msg.content.trim()) {
         void speakText(msg.content, {
           messageId: msg.id,
           languageHint: msg.detectedLanguage,
         });
+        return;
       }
+
+      // Return avatar smoothly from speaking stream gesture back to idle when TTS is off
+      idleReleaseTimerRef.current = window.setTimeout(() => {
+        idleReleaseTimerRef.current = null;
+        if (lipSyncSignalRef.current.playbackStatus !== 'playing') {
+          onAvatarStateChange?.('idle');
+        }
+      }, 1100);
     },
-    [speakText]
+    [onAvatarStateChange, speakText]
   );
 
   useEffect(() => {
@@ -747,6 +860,7 @@ export function useVoiceModule(options: UseVoiceModuleOptions = {}) {
     sttSupported,
     ttsSupported,
     speechLocales: voiceConfig?.stt.supportedLocales ?? SPEECH_LOCALES,
+    lipSyncSignalRef,
     startRecording,
     stopRecording,
     cancelRecording,

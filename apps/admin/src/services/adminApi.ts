@@ -227,6 +227,24 @@ export const adminApi = {
       { method: 'DELETE' }
     ),
 
+  uploadAvatarPhoto: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return adminFetch<{ realPhotoUrl: string | null; config: AdminSystemConfig }>(
+      '/api/admin/avatar/photo',
+      {
+        method: 'POST',
+        body: formData,
+      }
+    );
+  },
+
+  clearAvatarPhoto: () =>
+    adminFetch<{ realPhotoUrl: null; config: AdminSystemConfig }>(
+      '/api/admin/avatar/photo',
+      { method: 'DELETE' }
+    ),
+
   listConversations: (q?: string) =>
     adminFetch<{ conversations: AdminConversationListItem[] }>(
       `/api/admin/conversations${q ? `?q=${encodeURIComponent(q)}` : ''}`

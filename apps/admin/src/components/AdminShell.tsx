@@ -38,6 +38,7 @@ export type AdminSectionId =
   | 'achievements'
   | 'ai_personality'
   | 'ai_model'
+  | 'avatar_settings'
   | 'conversations'
   | 'analytics'
   | 'voice_settings'
@@ -81,6 +82,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'ai_personality', label: 'AI Personality Settings', icon: Bot },
       { id: 'ai_model', label: 'AI Model Settings', icon: Cpu },
+      { id: 'avatar_settings', label: 'Avatar & Media Assets', icon: Sparkles },
       { id: 'voice_settings', label: 'Voice Settings', icon: Mic },
       { id: 'language_settings', label: 'Language Settings', icon: Globe },
       { id: 'security_settings', label: 'Security Settings', icon: Lock },

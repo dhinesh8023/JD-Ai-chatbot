@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Check, KeyRound, Save } from 'lucide-react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Camera, Check, KeyRound, Save, Trash2 } from 'lucide-react';
 import {
   PERSONALITY_MODES,
   SPEECH_LOCALES,
@@ -14,6 +14,7 @@ import { adminApi, AdminApiError } from '../services/adminApi';
 export type ConfigPanelKind =
   | 'ai_personality'
   | 'ai_model'
+  | 'avatar_settings'
   | 'voice_settings'
   | 'language_settings';
 
@@ -25,6 +26,7 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
   const [config, setConfig] = useState<AdminSystemConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,6 +72,7 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
           autoSpeakDefault: config.voice.autoSpeakDefault,
         },
         website: config.website,
+        avatar: config.avatar,
       });
       setConfig(updated);
       setSavedNotice(true);
@@ -78,6 +81,39 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
       setError(err instanceof AdminApiError ? err.message : 'Save failed.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handlePhotoUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setUploadingPhoto(true);
+    setError(null);
+    try {
+      const res = await adminApi.uploadAvatarPhoto(file);
+      setConfig(res.config);
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 2500);
+    } catch (err) {
+      setError(err instanceof AdminApiError ? err.message : 'Photo upload failed.');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleClearPhoto = async () => {
+    setUploadingPhoto(true);
+    setError(null);
+    try {
+      const res = await adminApi.clearAvatarPhoto();
+      setConfig(res.config);
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 2500);
+    } catch (err) {
+      setError(err instanceof AdminApiError ? err.message : 'Unable to clear photo.');
+    } finally {
+      setUploadingPhoto(false);
     }
   };
 
@@ -99,9 +135,11 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
               ? 'AI Personality & System Prompt'
               : kind === 'ai_model'
                 ? 'AI Provider, Model & RAG Settings'
-                : kind === 'voice_settings'
-                  ? 'Voice Interaction Settings'
-                  : 'Multilingual & Language Settings'}
+                : kind === 'avatar_settings'
+                  ? '3D Human Avatar & Owner Portrait'
+                  : kind === 'voice_settings'
+                    ? 'Voice Interaction Settings'
+                    : 'Multilingual & Language Settings'}
           </h2>
           <p className="mt-1 text-xs sm:text-sm text-zinc-400">
             Changes apply immediately to backend inference, RAG retrieval, and voice pipelines without exposing server-side API keys.
@@ -534,6 +572,159 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
                 />
                 Preserve Visitor Language on Follow-ups
               </label>
+            </div>
+          </Card>
+        ) : null}
+
+        {kind === 'avatar_settings' && config.avatar ? (
+          <Card className="p-5 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  Default Display Mode
+                </label>
+                <select
+                  value={config.avatar.defaultMode}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      avatar: {
+                        ...config.avatar!,
+                        defaultMode: e.target.value as '3d' | 'photo',
+                      },
+                    })
+                  }
+                  className="w-full rounded-xl border border-white/10 bg-[#111119] px-3 py-2 text-sm text-white"
+                >
+                  <option value="3d">3D Digital Human (.glb)</option>
+                  <option value="photo">Real Portrait Photograph</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  Avatar Title / Label
+                </label>
+                <input
+                  type="text"
+                  value={config.avatar.avatarName}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      avatar: { ...config.avatar!, avatarName: e.target.value },
+                    })
+                  }
+                  className="w-full rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-sm text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  Desktop 3D Model (.glb URL or path)
+                </label>
+                <input
+                  type="text"
+                  value={config.avatar.model3dUrl}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      avatar: { ...config.avatar!, model3dUrl: e.target.value },
+                    })
+                  }
+                  placeholder="/assets/avatars/Business_Male_06.low.glb"
+                  className="w-full rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-sm text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  Mobile / Lightweight 3D Model (.glb URL or path)
+                </label>
+                <input
+                  type="text"
+                  value={config.avatar.model3dMobileUrl}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      avatar: { ...config.avatar!, model3dMobileUrl: e.target.value },
+                    })
+                  }
+                  placeholder="/assets/avatars/Business_Male_06.low.glb"
+                  className="w-full rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-sm text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  Animation Clips Asset (.glb URL or empty for embedded clips)
+                </label>
+                <input
+                  type="text"
+                  value={config.avatar.animationsUrl}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      avatar: { ...config.avatar!, animationsUrl: e.target.value },
+                    })
+                  }
+                  placeholder="/assets/avatars/rocketbox-anims-male.glb"
+                  className="w-full rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-sm text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  Real Portrait Photo URL (or upload below)
+                </label>
+                <input
+                  type="text"
+                  value={config.avatar.realPhotoUrl}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      avatar: { ...config.avatar!, realPhotoUrl: e.target.value },
+                    })
+                  }
+                  placeholder="/api/avatar/photo/... or https://..."
+                  className="w-full rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
+              <div>
+                <p className="text-xs font-medium text-white">
+                  Upload Real Owner Portrait (JPG / PNG / WEBP, max 5MB)
+                </p>
+                <p className="text-[11px] text-zinc-400">
+                  Displayed when visitors toggle Real Photo mode on the public JD-AI stage.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-2 text-xs font-medium text-white hover:opacity-95">
+                  <Camera className="h-3.5 w-3.5" />
+                  <span>{uploadingPhoto ? 'Uploading...' : 'Upload Portrait'}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={uploadingPhoto}
+                    onChange={(e) => void handlePhotoUpload(e)}
+                    className="hidden"
+                  />
+                </label>
+                {config.avatar.realPhotoUrl ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={uploadingPhoto}
+                    onClick={() => void handleClearPhoto()}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Clear Photo</span>
+                  </Button>
+                ) : null}
+              </div>
             </div>
           </Card>
         ) : null}

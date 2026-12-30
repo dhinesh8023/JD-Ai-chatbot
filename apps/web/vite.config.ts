@@ -8,6 +8,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           'react-vendor': ['react', 'react-dom'],
+          'three-vendor': ['three', 'rocketbox-threejs'],
           icons: ['lucide-react'],
           supabase: ['@supabase/supabase-js'],
         },

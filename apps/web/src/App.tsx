@@ -94,6 +94,7 @@ export function App() {
           avatarState={avatarState}
           assetConfig={assetConfig}
           configError={configError}
+          lipSyncSignalRef={voice.lipSyncSignalRef}
           onDisplayModeChange={setDisplayMode}
           onAnimationStateChange={setAnimationState}
           messages={messages}

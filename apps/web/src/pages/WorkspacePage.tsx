@@ -1,3 +1,4 @@
+import type { MutableRefObject } from 'react';
 import { Badge } from '@jd-ai/ui';
 import type {
   AvatarAnimationState,
@@ -18,12 +19,14 @@ import type {
   VoiceSettings,
 } from '@jd-ai/shared';
 import { AvatarStage } from '../modules/avatar/AvatarStage';
+import type { LiveLipSyncSignal } from '../modules/avatar/lipSyncEngine';
 import { ChatWorkspace } from '../modules/chat/ChatWorkspace';
 
 export interface WorkspacePageProps {
   avatarState: AvatarState;
   assetConfig: AvatarAssetConfig | null;
   configError: string | null;
+  lipSyncSignalRef?: MutableRefObject<LiveLipSyncSignal>;
   onDisplayModeChange: (mode: AvatarDisplayMode) => void;
   onAnimationStateChange: (state: AvatarAnimationState) => void;
   messages: ChatMessage[];
@@ -83,6 +86,7 @@ export function WorkspacePage({
   avatarState,
   assetConfig,
   configError,
+  lipSyncSignalRef,
   onDisplayModeChange,
   onAnimationStateChange,
   messages,
@@ -160,6 +164,7 @@ export function WorkspacePage({
             recordingStatus={recordingStatus}
             playbackStatus={playbackStatus}
             speechLocale={voiceSettings.speechLocale}
+            lipSyncSignalRef={lipSyncSignalRef}
             onDisplayModeChange={onDisplayModeChange}
             onAnimationStateChange={onAnimationStateChange}
           />

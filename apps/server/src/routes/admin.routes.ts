@@ -1,6 +1,11 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { Router, type Response } from 'express';
+import multer from 'multer';
 import { z } from 'zod';
 import { env } from '../config/env.js';
+import { AVATAR_PHOTO_DIR } from './avatar.routes.js';
 import { knowledgeRouter } from './knowledge.routes.js';
 import {
   requireAdmin,
@@ -106,6 +111,17 @@ const configUpdateSchema = z.object({
       welcomeTitle: z.string().trim().min(1).max(240).optional(),
       welcomeSubtitle: z.string().trim().min(1).max(500).optional(),
       publicChatEnabled: z.boolean().optional(),
+    })
+    .optional(),
+  avatar: z
+    .object({
+      defaultMode: z.enum(['3d', 'photo']).optional(),
+      model3dUrl: z.string().trim().max(500).optional(),
+      model3dMobileUrl: z.string().trim().max(500).optional(),
+      animationsUrl: z.string().trim().max(500).optional(),
+      realPhotoUrl: z.string().trim().max(500).optional(),
+      avatarName: z.string().trim().max(120).optional(),
+      licenseNotice: z.string().trim().max(300).optional(),
     })
     .optional(),
   security: z
@@ -419,6 +435,100 @@ adminRouter.use('/knowledge', (req, _res, next) => {
   }
   next();
 }, knowledgeRouter);
+
+const avatarPhotoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 5 * 1024 * 1024,
+    files: 1,
+  },
+});
+
+function detectImageExtension(buffer: Buffer): '.jpg' | '.png' | '.webp' | null {
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return '.jpg';
+  }
+  if (
+    buffer.length >= 8 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47
+  ) {
+    return '.png';
+  }
+  if (
+    buffer.length >= 12 &&
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return '.webp';
+  }
+  return null;
+}
+
+adminRouter.post(
+  '/avatar/photo',
+  avatarPhotoUpload.single('file'),
+  async (req: AdminAuthenticatedRequest, res, next) => {
+    try {
+      const file = req.file;
+      if (!file) {
+        throw new AppError('Image file is required.', 400, 'AVATAR_PHOTO_MISSING');
+      }
+
+      const ext = detectImageExtension(file.buffer);
+      if (!ext) {
+        throw new AppError(
+          'Unsupported image file. Upload a valid JPG, PNG, or WEBP photograph.',
+          400,
+          'INVALID_IMAGE_FORMAT'
+        );
+      }
+
+      await fs.mkdir(AVATAR_PHOTO_DIR, { recursive: true });
+      const filename = `dhinesh-photo-${Date.now()}-${crypto.randomUUID().slice(0, 8)}${ext}`;
+      const destination = path.resolve(AVATAR_PHOTO_DIR, filename);
+      await fs.writeFile(destination, file.buffer);
+
+      const realPhotoUrl = `/api/avatar/photo/${filename}`;
+      const updated = await updateRuntimeConfig({
+        avatar: { realPhotoUrl },
+      });
+
+      await recordAuditEvent({
+        adminId: req.admin!.id,
+        adminEmail: req.admin!.email,
+        action: 'avatar_photo_uploaded',
+        resource: 'avatar',
+        ipAddress: req.ip || 'unknown',
+        metadata: { filename, bytes: file.buffer.length },
+      });
+
+      res.status(200).json({ realPhotoUrl, config: updated });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+adminRouter.delete('/avatar/photo', async (req: AdminAuthenticatedRequest, res, next) => {
+  try {
+    const updated = await updateRuntimeConfig({
+      avatar: { realPhotoUrl: '' },
+    });
+    await recordAuditEvent({
+      adminId: req.admin!.id,
+      adminEmail: req.admin!.email,
+      action: 'avatar_photo_cleared',
+      resource: 'avatar',
+      ipAddress: req.ip || 'unknown',
+    });
+    res.status(200).json({ realPhotoUrl: null, config: updated });
+  } catch (err) {
+    next(err);
+  }
+});
 
 adminRouter.get('/security/audit-logs', async (req, res, next) => {
   try {

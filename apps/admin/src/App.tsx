@@ -212,6 +212,10 @@ export function App() {
 
         {activeSection === 'ai_model' ? <ConfigSection kind="ai_model" /> : null}
 
+        {activeSection === 'avatar_settings' ? (
+          <ConfigSection kind="avatar_settings" />
+        ) : null}
+
         {activeSection === 'voice_settings' ? (
           <ConfigSection kind="voice_settings" />
         ) : null}

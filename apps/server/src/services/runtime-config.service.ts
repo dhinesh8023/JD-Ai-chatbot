@@ -63,6 +63,16 @@ function defaultRuntimeConfig(): AdminSystemConfig {
         'Ask me anything about my skills, projects, education, experience, or interests.',
       publicChatEnabled: true,
     },
+    avatar: {
+      defaultMode: env.AVATAR_DEFAULT_MODE,
+      model3dUrl: env.AVATAR_3D_MODEL_URL,
+      model3dMobileUrl: env.AVATAR_3D_MOBILE_URL,
+      animationsUrl: env.AVATAR_ANIMATIONS_URL,
+      realPhotoUrl: env.AVATAR_REAL_PHOTO_URL,
+      avatarName: 'Dhinesh Jayavel — 3D Digital Human',
+      licenseNotice:
+        'Microsoft Rocketbox rigged avatar & animations (MIT License, Copyright 2020 Microsoft)',
+    },
     security: {
       sessionTtlHours: env.ADMIN_SESSION_TTL_HOURS,
       rateLimitMax: env.RATE_LIMIT_MAX,
@@ -100,6 +110,7 @@ function mergeConfig(
   base: AdminSystemConfig,
   patch: AdminSystemConfigUpdate
 ): AdminSystemConfig {
+  const defaultAvatar = defaultRuntimeConfig().avatar!;
   return {
     ai: { ...base.ai, ...(patch.ai ?? {}) },
     rag: { ...base.rag, ...(patch.rag ?? {}) },
@@ -107,6 +118,11 @@ function mergeConfig(
     language: { ...base.language, ...(patch.language ?? {}) },
     voice: { ...base.voice, ...(patch.voice ?? {}) },
     website: { ...base.website, ...(patch.website ?? {}) },
+    avatar: {
+      ...defaultAvatar,
+      ...(base.avatar ?? {}),
+      ...(patch.avatar ?? {}),
+    },
     security: {
       ...base.security,
       ...(patch.security ?? {}),
