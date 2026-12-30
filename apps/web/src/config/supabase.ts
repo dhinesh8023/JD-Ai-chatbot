@@ -1,4 +1,3 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { webEnv } from './env';
 
 const isConfigured =
@@ -7,8 +6,6 @@ const isConfigured =
   !webEnv.supabaseUrl.includes('your-project-ref') &&
   !webEnv.supabaseAnonKey.includes('your-supabase-');
 
-export const supabaseClient: SupabaseClient | null = isConfigured
-  ? createClient(webEnv.supabaseUrl, webEnv.supabaseAnonKey)
-  : null;
+export const supabaseClient = null;
 
 export const isSupabaseClientConfigured = isConfigured;

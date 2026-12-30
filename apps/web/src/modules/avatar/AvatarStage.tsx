@@ -1,6 +1,4 @@
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -27,13 +25,10 @@ import type {
   PlaybackStatus,
   RecordingStatus,
 } from '@jd-ai/shared';
-import { Badge, Card, ErrorBanner, LoadingSpinner, StatusPill } from '@jd-ai/ui';
+import { Badge, Card, ErrorBanner, StatusPill } from '@jd-ai/ui';
 import { buildApiUrl } from '../../config/env';
 import type { LiveLipSyncSignal } from './lipSyncEngine';
-
-const ThreeTalkingPortrait = lazy(() =>
-  import('./ThreeTalkingPortrait').then((m) => ({ default: m.ThreeTalkingPortrait }))
-);
+import { ThreeTalkingPortrait } from './ThreeTalkingPortrait';
 
 export interface AvatarStageProps {
   avatarState: AvatarState;
@@ -87,7 +82,6 @@ export function AvatarStage({
   onToggleMute,
 }: AvatarStageProps) {
   const { animationState } = avatarState;
-  const [portraitReady, setPortraitReady] = useState(false);
   const [renderNotice, setRenderNotice] = useState<string | null>(null);
 
   const fallbackSignalRef = useRef<LiveLipSyncSignal>({
@@ -111,7 +105,6 @@ export function AvatarStage({
   );
 
   const handlePortraitReady = useCallback(() => {
-    setPortraitReady(true);
     setRenderNotice(null);
   }, []);
 
@@ -194,28 +187,14 @@ export function AvatarStage({
         />
 
         <div className="relative z-10 h-full w-full">
-          <Suspense
-            fallback={
-              <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-4">
-                <LoadingSpinner label="Loading 3D Talking Portrait..." />
-              </div>
-            }
-          >
-            <ThreeTalkingPortrait
-              photoUrl={photoUrl}
-              landmarks={assetConfig?.landmarks}
-              animationState={animationState}
-              lipSyncSignalRef={activeLipSyncRef}
-              onReady={handlePortraitReady}
-              onFallbackError={handleFallbackError}
-            />
-          </Suspense>
-
-          {!portraitReady && !renderNotice ? (
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[#09090F]/50 backdrop-blur-[2px]">
-              <LoadingSpinner label="Calibrating 3D Portrait Depth..." />
-            </div>
-          ) : null}
+          <ThreeTalkingPortrait
+            photoUrl={photoUrl}
+            landmarks={assetConfig?.landmarks}
+            animationState={animationState}
+            lipSyncSignalRef={activeLipSyncRef}
+            onReady={handlePortraitReady}
+            onFallbackError={handleFallbackError}
+          />
 
           {renderNotice ? (
             <div className="absolute inset-x-3 top-12 rounded-xl border border-amber-400/35 bg-amber-950/75 px-3 py-1.5 text-[11px] text-amber-100 backdrop-blur-md">

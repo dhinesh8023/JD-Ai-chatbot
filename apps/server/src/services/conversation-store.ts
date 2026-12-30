@@ -115,19 +115,23 @@ function checkSessionAccess(
 class LocalConversationStore implements ConversationStore {
   public readonly backendName = 'local-fallback' as const;
   private writeQueue: Promise<unknown> = Promise.resolve();
+  private cachedDb: LocalConversationDb | null = null;
 
   private async readDbFromDisk(): Promise<LocalConversationDb> {
+    if (this.cachedDb) return this.cachedDb;
     await fs.mkdir(LOCAL_DATA_DIR, { recursive: true });
     try {
       const raw = await fs.readFile(LOCAL_CONV_PATH, 'utf8');
       const parsed = JSON.parse(raw) as Partial<LocalConversationDb>;
-      return {
+      this.cachedDb = {
         conversations: parsed.conversations ?? [],
         messages: parsed.messages ?? [],
         visitorMemories: parsed.visitorMemories ?? [],
       };
+      return this.cachedDb;
     } catch {
-      return { conversations: [], messages: [], visitorMemories: [] };
+      this.cachedDb = { conversations: [], messages: [], visitorMemories: [] };
+      return this.cachedDb;
     }
   }
 
@@ -142,8 +146,9 @@ class LocalConversationStore implements ConversationStore {
     const run = this.writeQueue.then(async () => {
       const db = await this.readDbFromDisk();
       const result = await fn(db);
+      this.cachedDb = db;
       const tmpPath = `${LOCAL_CONV_PATH}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-      await fs.writeFile(tmpPath, JSON.stringify(db, null, 2), 'utf8');
+      await fs.writeFile(tmpPath, JSON.stringify(db), 'utf8');
       await fs.rename(tmpPath, LOCAL_CONV_PATH);
       return result;
     });

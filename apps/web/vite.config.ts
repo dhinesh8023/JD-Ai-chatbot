@@ -10,7 +10,6 @@ export default defineConfig({
           'react-vendor': ['react', 'react-dom'],
           'three-vendor': ['three'],
           icons: ['lucide-react'],
-          supabase: ['@supabase/supabase-js'],
         },
       },
     },
