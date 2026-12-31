@@ -66,7 +66,7 @@ function defaultRuntimeConfig(): AdminSystemConfig {
     avatar: {
       defaultMode: env.AVATAR_DEFAULT_MODE,
       realPhotoUrl: env.AVATAR_REAL_PHOTO_URL,
-      avatarName: 'Dhinesh Jayavel — 3D Talking Personal Photo',
+      avatarName: 'Dhinesh Jayavel — Talking Personal Photo',
     },
     security: {
       sessionTtlHours: env.ADMIN_SESSION_TTL_HOURS,

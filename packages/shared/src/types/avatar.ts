@@ -1,4 +1,6 @@
-export type AvatarDisplayMode = 'portrait-3d' | 'photo' | '3d';
+export type AvatarDisplayMode = 'photo' | 'photo-2d' | 'portrait-3d' | '3d';
+
+export type TalkingPhotoProvider = 'browser-2d' | 'd-id' | 'heygen';
 
 export type AvatarAnimationState = 'idle' | 'listening' | 'thinking' | 'speaking';
 
@@ -39,6 +41,8 @@ export interface AvatarAssetConfig {
   model3dUrl: string | null;
   realPhotoUrl: string | null;
   avatarName?: string;
+  talkingPhotoProvider?: TalkingPhotoProvider;
+  staticFallbackEnabled?: boolean;
   landmarks?: PortraitLandmarks;
   voiceEnabled: boolean;
   lipSyncSupported: boolean;

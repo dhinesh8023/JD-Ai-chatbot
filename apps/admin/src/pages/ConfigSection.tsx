@@ -164,7 +164,7 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
               : kind === 'ai_model'
                 ? 'AI Provider, Model & RAG Settings'
                 : kind === 'avatar_settings'
-                  ? '3D Talking Personal Photo'
+                  ? 'Normal Talking Personal Photo'
                   : kind === 'voice_settings'
                     ? 'Voice Interaction Settings'
                     : 'Multilingual & Language Settings'}
@@ -679,7 +679,7 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
                   Upload Replacement Personal Photograph (JPG / PNG / WEBP, max 5MB)
                 </p>
                 <p className="text-[11px] text-zinc-400">
-                  Used as the identity texture inside JD-AI&apos;s 3D Talking Personal Photo stage with depth parallax, blinking, and TTS lip-sync.
+                  Used as the real personal photograph inside JD-AI&apos;s normal 2D Talking Personal Photo stage with blinking, expressions, and TTS lip-sync.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">

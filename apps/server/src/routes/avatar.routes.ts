@@ -35,15 +35,17 @@ avatarRouter.get('/config', async (_req, res, next) => {
       '/assets/portrait/dhinesh-portrait.jpg';
 
     const config: AvatarAssetConfig = {
-      activeMode: 'portrait-3d',
+      activeMode: 'photo',
       model3dUrl: null,
       realPhotoUrl,
       avatarName:
-        portraitCfg?.avatarName || 'Dhinesh Jayavel — 3D Talking Personal Photo',
+        portraitCfg?.avatarName || 'Dhinesh Jayavel — Talking Personal Photo',
+      talkingPhotoProvider: env.TALKING_PHOTO_PROVIDER,
+      staticFallbackEnabled: true,
       landmarks: DEFAULT_DHINESH_PORTRAIT_LANDMARKS,
       voiceEnabled: true,
       lipSyncSupported: true,
-      phase: '3D Talking Personal Photo (Depth Portrait, Eye/Head Motion, TTS Lip-Sync)',
+      phase: 'Phase 10 — Normal Talking Personal Photo (2D Lip-Sync, Blinking, Expressions & Static Fallback)',
     };
 
     res.setHeader('Cache-Control', 'no-cache');

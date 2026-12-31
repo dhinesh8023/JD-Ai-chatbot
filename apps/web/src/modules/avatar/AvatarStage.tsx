@@ -7,6 +7,7 @@ import {
   type MutableRefObject,
 } from 'react';
 import {
+  Camera,
   Mic,
   Pause,
   Play,
@@ -28,7 +29,7 @@ import type {
 import { Badge, Card, ErrorBanner, StatusPill } from '@jd-ai/ui';
 import { buildApiUrl } from '../../config/env';
 import type { LiveLipSyncSignal } from './lipSyncEngine';
-import { ThreeTalkingPortrait } from './ThreeTalkingPortrait';
+import { NormalTalkingPhoto } from './NormalTalkingPhoto';
 
 export interface AvatarStageProps {
   avatarState: AvatarState;
@@ -83,6 +84,7 @@ export function AvatarStage({
 }: AvatarStageProps) {
   const { animationState } = avatarState;
   const [renderNotice, setRenderNotice] = useState<string | null>(null);
+  const [staticPhotoOnly, setStaticPhotoOnly] = useState(false);
 
   const fallbackSignalRef = useRef<LiveLipSyncSignal>({
     level: 0,
@@ -136,7 +138,7 @@ export function AvatarStage({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-display text-base font-semibold text-white">
-              3D Talking Personal Photo
+              Talking Personal Photo
             </h2>
             <Badge
               tone={
@@ -159,9 +161,20 @@ export function AvatarStage({
             </Badge>
           </div>
           <p className="mt-0.5 text-xs text-zinc-400">
-            Dhinesh Jayavel • 3D depth portrait, natural blink, gaze &amp; TTS lip-sync
+            Dhinesh Jayavel • Normal 2D photo, natural blink, expressions &amp; TTS lip-sync
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setStaticPhotoOnly((prev) => !prev)}
+          aria-pressed={staticPhotoOnly}
+          title="Switch between animated 2D Talking Photo and Static Photo fallback"
+          className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition hover:bg-white/10"
+        >
+          <Camera className="h-3.5 w-3.5 text-fuchsia-300" />
+          <span>{staticPhotoOnly ? 'Static Fallback' : 'Talking 2D'}</span>
+        </button>
       </div>
 
       {configError ? (
@@ -170,7 +183,7 @@ export function AvatarStage({
         </div>
       ) : null}
 
-      {/* 3D Talking Portrait Stage */}
+      {/* Normal 2D Talking Personal Photo Stage */}
       <div className="relative mt-3.5 h-[310px] sm:h-[380px] xl:flex-1 xl:min-h-[400px] rounded-2xl border border-white/[0.09] bg-gradient-to-b from-[#151521] via-[#0d0d15] to-[#07070B] overflow-hidden flex items-center justify-center">
         {/* Ambient state ring */}
         <div
@@ -187,11 +200,12 @@ export function AvatarStage({
         />
 
         <div className="relative z-10 h-full w-full">
-          <ThreeTalkingPortrait
+          <NormalTalkingPhoto
             photoUrl={photoUrl}
             landmarks={assetConfig?.landmarks}
             animationState={animationState}
             lipSyncSignalRef={activeLipSyncRef}
+            staticOnly={staticPhotoOnly}
             onReady={handlePortraitReady}
             onFallbackError={handleFallbackError}
           />
@@ -230,14 +244,14 @@ export function AvatarStage({
           </div>
         ) : null}
 
-        {/* Bottom Caption & Calibration Bar */}
+        {/* Bottom Caption & Status Bar */}
         <div className="pointer-events-none absolute bottom-2.5 left-3 right-3 z-20 flex items-center justify-between gap-2 text-[10px] sm:text-[11px] text-zinc-300 bg-black/55 backdrop-blur-md border border-white/[0.08] rounded-lg px-2.5 py-1">
           <span className="truncate">
-            Dhinesh Jayavel • 3D Talking Photo (Drag to tilt)
+            Dhinesh Jayavel • {staticPhotoOnly ? 'Static 2D Personal Photo' : 'Talking Personal Photo (2D)'}
           </span>
           <span className="font-mono text-fuchsia-300/95 shrink-0">
             <Sparkles className="inline h-3 w-3 mr-1" />
-            {isMuted ? 'audio: muted' : 'lipSync: ready'}
+            {staticPhotoOnly ? 'mode: static' : isMuted ? 'audio: muted' : 'lipSync: 2D ready'}
           </span>
         </div>
       </div>

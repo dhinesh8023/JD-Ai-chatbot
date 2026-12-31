@@ -3,7 +3,7 @@ import { checkSupabaseConnectivity, getSupabaseStatus } from '../config/supabase
 import { getAIStatus } from './ai.service.js';
 import { getMonitoringMetricsSummary } from './monitoring.service.js';
 
-export const CURRENT_PHASE = 'Phase 9 — Security & Performance Optimization';
+export const CURRENT_PHASE = 'Phase 10 — Normal Talking Personal Photo';
 
 export async function getHealthSnapshot(): Promise<HealthResponse> {
   const supabase = await checkSupabaseConnectivity();
@@ -43,7 +43,7 @@ export function getDashboardOverview(): DashboardOverview {
       details: ai.details,
     },
     avatar: {
-      modesSupported: ['3d', 'photo'],
+      modesSupported: ['photo', 'photo-2d'],
       animationStates: ['idle', 'listening', 'thinking', 'speaking'],
     },
     activeModules: [
@@ -64,10 +64,11 @@ export function getDashboardOverview(): DashboardOverview {
       },
       {
         id: 'avatar-module',
-        name: 'Interactive AI Avatar Stage',
-        status: 'foundation',
-        phaseTarget: 'Phase 1 -> Phase 5/6',
-        description: 'Independent 3D/Photo state machine ready for Three.js & voice sync.',
+        name: 'Normal Talking Personal Photo',
+        status: 'active',
+        phaseTarget: 'Phase 10',
+        description:
+          '2D personal photograph with HTML5 Canvas lip-sync, natural blinking, expressions, Play/Pause/Resume/Mute controls & static fallback (zero WebGL/3D).',
       },
       {
         id: 'supabase-db',

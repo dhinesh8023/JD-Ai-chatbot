@@ -116,7 +116,7 @@ const configUpdateSchema = z.object({
     .optional(),
   avatar: z
     .object({
-      defaultMode: z.enum(['portrait-3d', 'photo', '3d']).optional(),
+      defaultMode: z.enum(['photo', 'photo-2d', 'portrait-3d', '3d']).optional(),
       realPhotoUrl: z.string().trim().max(500).optional(),
       avatarName: z.string().trim().max(120).optional(),
     })

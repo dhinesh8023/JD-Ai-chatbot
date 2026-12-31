@@ -30,6 +30,7 @@
     "test:widget": "node scripts/test-widget-phase8.mjs",
     "test:gemini": "node scripts/test-gemini-projects.mjs",
     "test:phase09": "node scripts/test-gemini-phase09.mjs",
+    "test:phase10": "node scripts/test-talking-photo-phase10.mjs",
     "test:security": "node scripts/test-security-perf-phase9.mjs",
     "test:qa": "node scripts/test-qa-phase11.mjs"
   },

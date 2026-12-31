@@ -9,19 +9,21 @@ import {
 import { ApiClientError, apiFetch } from '../../services/apiClient';
 
 const DEFAULT_PORTRAIT_CONFIG: AvatarAssetConfig = {
-  activeMode: 'portrait-3d',
+  activeMode: 'photo',
   model3dUrl: null,
   realPhotoUrl: '/assets/portrait/dhinesh-portrait.jpg',
-  avatarName: 'Dhinesh Jayavel — 3D Talking Personal Photo',
+  avatarName: 'Dhinesh Jayavel — Talking Personal Photo',
+  talkingPhotoProvider: 'browser-2d',
+  staticFallbackEnabled: true,
   landmarks: DEFAULT_DHINESH_PORTRAIT_LANDMARKS,
   voiceEnabled: true,
   lipSyncSupported: true,
-  phase: '3D Talking Personal Photo (Depth Portrait, Eye/Head Motion, TTS Lip-Sync)',
+  phase: 'Phase 10 — Normal Talking Personal Photo (2D Lip-Sync, Blinking, Expressions & Static Fallback)',
 };
 
 export function useAvatarModule() {
   const [state, setState] = useState<AvatarState>({
-    displayMode: 'portrait-3d',
+    displayMode: 'photo',
     animationState: 'idle',
     isSpeaking: false,
     isListening: false,
@@ -40,13 +42,14 @@ export function useAvatarModule() {
         setAssetConfig({
           ...DEFAULT_PORTRAIT_CONFIG,
           ...cfg,
+          activeMode: 'photo',
           realPhotoUrl: cfg.realPhotoUrl || DEFAULT_PORTRAIT_CONFIG.realPhotoUrl,
           landmarks: cfg.landmarks ?? DEFAULT_PORTRAIT_CONFIG.landmarks,
         });
         setConfigError(null);
         setState((prev) => ({
           ...prev,
-          displayMode: 'portrait-3d',
+          displayMode: 'photo',
           voiceReady: cfg.voiceEnabled,
         }));
       })

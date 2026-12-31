@@ -55,7 +55,8 @@ const envSchema = z.object({
   TTS_BASE_URL: z.string().optional().default('https://api.openai.com/v1'),
   TTS_API_KEY: z.string().optional().default(''),
 
-  AVATAR_DEFAULT_MODE: z.enum(['portrait-3d', 'photo', '3d']).default('portrait-3d'),
+  AVATAR_DEFAULT_MODE: z.enum(['photo', 'photo-2d', 'portrait-3d', '3d']).default('photo'),
+  TALKING_PHOTO_PROVIDER: z.enum(['browser-2d', 'd-id', 'heygen']).default('browser-2d'),
   AVATAR_REAL_PHOTO_URL: z
     .string()
     .optional()
