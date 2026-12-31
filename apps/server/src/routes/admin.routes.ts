@@ -30,6 +30,7 @@ import {
   listAdminConversations,
   runAdminPlayground,
 } from '../services/admin-data.service.js';
+import { validateGeminiIntegration } from '../services/ai.service.js';
 import { getConversationStore } from '../services/conversation-store.js';
 import {
   exportSanitizedBackupSnapshot,
@@ -388,6 +389,31 @@ adminRouter.delete('/conversations/:id', async (req: AdminAuthenticatedRequest, 
     next(err);
   }
 });
+
+adminRouter.post(
+  '/ai/validate',
+  async (req: AdminAuthenticatedRequest, res, next) => {
+    try {
+      const probeLive = req.body?.probeLive !== false;
+      const validation = await validateGeminiIntegration(probeLive);
+      await recordAuditEvent({
+        adminId: req.admin!.id,
+        adminEmail: req.admin!.email,
+        action: 'ai_validated',
+        resource: 'gemini_integration',
+        ipAddress: req.ip || 'unknown',
+        metadata: {
+          activeModel: validation.activeModel,
+          configured: validation.configured,
+          liveOk: validation.liveCheck?.ok ?? null,
+        },
+      });
+      res.status(200).json(validation);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 adminRouter.post(
   '/playground',

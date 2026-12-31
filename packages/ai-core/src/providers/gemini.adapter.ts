@@ -7,6 +7,24 @@ import {
   type AIProviderStatus,
 } from '../interfaces/provider.js';
 
+export const SUPPORTED_GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-pro',
+  'gemini-2.0-flash',
+] as const;
+
+export function isSupportedGeminiModel(model: string): boolean {
+  const normalized = model.trim().toLowerCase();
+  if (!normalized) return false;
+  return (
+    SUPPORTED_GEMINI_MODELS.includes(
+      normalized as (typeof SUPPORTED_GEMINI_MODELS)[number]
+    ) || /^gemini-[23](\.[05])?-(flash|flash-lite|pro)(-[a-z0-9.-]+)?$/.test(normalized)
+  );
+}
+
 export interface GeminiAdapterConfig {
   apiKey?: string;
   defaultModel?: string;
@@ -168,7 +186,9 @@ export class GeminiProviderAdapter implements AIProvider {
         }
 
         const data = (await response.json()) as {
+          promptFeedback?: { blockReason?: string };
           candidates?: Array<{
+            finishReason?: string;
             content?: { parts?: Array<{ text?: string }> };
           }>;
           usageMetadata?: {
@@ -178,11 +198,23 @@ export class GeminiProviderAdapter implements AIProvider {
           };
         };
 
+        const blockReason = data.promptFeedback?.blockReason;
+        const finishReason = data.candidates?.[0]?.finishReason;
         const text =
           data.candidates?.[0]?.content?.parts
             ?.map((p) => p.text ?? '')
             .join('')
             .trim() ?? '';
+
+        if (!text && (blockReason || (finishReason && finishReason !== 'STOP' && finishReason !== 'MAX_TOKENS'))) {
+          throw new AIProviderRequestError({
+            providerName: this.name,
+            statusCode: 422,
+            code: 'GEMINI_SAFETY_BLOCKED',
+            retryable: false,
+            message: `Gemini blocked response validation (${blockReason || finishReason}). Please rephrase your query.`,
+          });
+        }
 
         if (!text) {
           throw new AIProviderRequestError({
@@ -297,6 +329,8 @@ export class GeminiProviderAdapter implements AIProvider {
       const decoder = new TextDecoder();
       let buffer = '';
       let fullText = '';
+      let lastFinishReason = '';
+      let blockReason = '';
       let usage: AIGenerateResult['usage'];
 
       while (true) {
@@ -315,13 +349,24 @@ export class GeminiProviderAdapter implements AIProvider {
 
           try {
             const parsed = JSON.parse(jsonStr) as {
-              candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+              promptFeedback?: { blockReason?: string };
+              candidates?: Array<{
+                finishReason?: string;
+                content?: { parts?: Array<{ text?: string }> };
+              }>;
               usageMetadata?: {
                 promptTokenCount?: number;
                 candidatesTokenCount?: number;
                 totalTokenCount?: number;
               };
             };
+
+            if (parsed.promptFeedback?.blockReason) {
+              blockReason = parsed.promptFeedback.blockReason;
+            }
+            if (parsed.candidates?.[0]?.finishReason) {
+              lastFinishReason = parsed.candidates[0].finishReason;
+            }
 
             const piece =
               parsed.candidates?.[0]?.content?.parts
@@ -348,6 +393,15 @@ export class GeminiProviderAdapter implements AIProvider {
       cleanup();
 
       const trimmed = fullText.trim();
+      if (!trimmed && (blockReason || (lastFinishReason && lastFinishReason !== 'STOP' && lastFinishReason !== 'MAX_TOKENS'))) {
+        throw new AIProviderRequestError({
+          providerName: this.name,
+          statusCode: 422,
+          code: 'GEMINI_SAFETY_BLOCKED',
+          retryable: false,
+          message: `Gemini blocked streamed response (${blockReason || lastFinishReason}). Please rephrase your query.`,
+        });
+      }
       if (!trimmed) {
         throw new AIProviderRequestError({
           providerName: this.name,

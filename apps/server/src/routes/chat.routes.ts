@@ -5,7 +5,11 @@ import { env } from '../config/env.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { validateBody } from '../middleware/validate.js';
 import { paginateArray, parsePaginationQuery } from '../utils/pagination.js';
-import { getAIStatus, getTokenTelemetry } from '../services/ai.service.js';
+import {
+  getAIStatus,
+  getTokenTelemetry,
+  validateGeminiIntegration,
+} from '../services/ai.service.js';
 import { getConversationStore } from '../services/conversation-store.js';
 import { createEmbeddingService } from '../services/document-pipeline.service.js';
 import { getKnowledgeStore } from '../services/knowledge-store.js';
@@ -97,6 +101,16 @@ chatRouter.get('/status', (_req, res) => {
     message: aiStatus.details,
   };
   res.status(200).json(payload);
+});
+
+chatRouter.get('/validate', async (_req, res, next) => {
+  try {
+    const validation = await validateGeminiIntegration(false);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json(validation);
+  } catch (err) {
+    next(err);
+  }
 });
 
 chatRouter.get('/conversations', async (req, res, next) => {

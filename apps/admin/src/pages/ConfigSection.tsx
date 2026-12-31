@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Camera, Check, KeyRound, Save, Trash2 } from 'lucide-react';
+import { Camera, Check, KeyRound, Save, ShieldCheck, Trash2 } from 'lucide-react';
 import {
   PERSONALITY_MODES,
   SPEECH_LOCALES,
@@ -27,8 +27,36 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [validatingAI, setValidatingAI] = useState(false);
+  const [aiValidationMsg, setAiValidationMsg] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleValidateAI = async () => {
+    setValidatingAI(true);
+    setError(null);
+    setAiValidationMsg(null);
+    try {
+      const res = await adminApi.validateAI(true);
+      const ok = Boolean(res.configured && (res.liveCheck?.ok ?? true));
+      setAiValidationMsg({
+        ok,
+        text: res.liveCheck
+          ? `${res.liveCheck.message} (${res.liveCheck.latencyMs}ms)`
+          : `Model ${res.activeModel} configured: ${res.configured}`,
+      });
+    } catch (err) {
+      setAiValidationMsg({
+        ok: false,
+        text: err instanceof AdminApiError ? err.message : 'Gemini validation failed.',
+      });
+    } finally {
+      setValidatingAI(false);
+    }
+  };
 
   useEffect(() => {
     setLoading(true);
@@ -250,15 +278,37 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
                 <KeyRound className="h-4 w-4 text-amber-400" />
                 <span>Server-Side API Secrets (never returned to browser)</span>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={config.ai.geminiKeyConfigured ? 'emerald' : 'gold'}>
                   GEMINI_API_KEY: {config.ai.geminiKeyConfigured ? 'Configured' : 'Not Set'}
                 </Badge>
                 <Badge tone={config.ai.openaiKeyConfigured ? 'emerald' : 'gold'}>
                   OPENAI_API_KEY: {config.ai.openaiKeyConfigured ? 'Configured' : 'Not Set'}
                 </Badge>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={validatingAI}
+                  onClick={() => void handleValidateAI()}
+                  className="text-xs px-3 py-1.5"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 mr-1.5" />
+                  {validatingAI ? 'Validating...' : 'Validate Gemini Connection'}
+                </Button>
               </div>
             </Card>
+
+            {aiValidationMsg ? (
+              <div
+                className={`rounded-xl border px-4 py-2.5 text-xs ${
+                  aiValidationMsg.ok
+                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
+                    : 'border-rose-500/35 bg-rose-500/10 text-rose-200'
+                }`}
+              >
+                {aiValidationMsg.text}
+              </div>
+            ) : null}
 
             <Card className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
@@ -282,13 +332,21 @@ export function ConfigSection({ kind }: ConfigSectionProps) {
                 <label className="block text-xs text-zinc-400 mb-1">Model Name</label>
                 <input
                   type="text"
+                  list="supported-gemini-models"
                   value={config.ai.model}
                   onChange={(e) =>
                     setConfig({ ...config, ai: { ...config.ai, model: e.target.value } })
                   }
-                  placeholder="gemini-2.5-flash or gpt-4o-mini"
+                  placeholder="gemini-3.5-flash-lite or gemini-2.5-flash"
                   className="w-full rounded-xl border border-white/10 bg-black/45 px-3 py-2 text-sm text-white"
                 />
+                <datalist id="supported-gemini-models">
+                  <option value="gemini-3.5-flash-lite" />
+                  <option value="gemini-2.5-flash" />
+                  <option value="gemini-2.5-flash-lite" />
+                  <option value="gemini-2.5-pro" />
+                  <option value="gpt-4o-mini" />
+                </datalist>
               </div>
 
               <div>

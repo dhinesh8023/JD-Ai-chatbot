@@ -341,4 +341,18 @@ export const adminApi = {
       };
       [key: string]: unknown;
     }>('/api/admin/backup/export'),
+
+  validateAI: (probeLive = true) =>
+    adminFetch<{
+      provider: string;
+      configured: boolean;
+      activeModel: string;
+      modelSupported: boolean;
+      supportedModels: string[];
+      streamingSupported: boolean;
+      liveCheck?: { ok: boolean; latencyMs: number; message: string };
+    }>('/api/admin/ai/validate', {
+      method: 'POST',
+      body: JSON.stringify({ probeLive }),
+    }),
 };

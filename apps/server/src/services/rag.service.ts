@@ -4,6 +4,7 @@ import {
   detectMultilingualLanguage,
   detectPromptInjectionAndAbuse,
   expandMultilingualQuery,
+  validateAIResponseContent,
   validateAndRedactAIOutput,
   type AIMessage,
 } from '@jd-ai/ai-core';
@@ -824,7 +825,7 @@ async function finalizeConversationTurn(params: {
     });
   }
 
-  const validatedOutput = validateAndRedactAIOutput(params.inference.content);
+  const validatedOutput = validateAIResponseContent(params.inference.content);
   if (validatedOutput.redacted) {
     recordAISecurityEvent({ outputRedacted: true });
   }

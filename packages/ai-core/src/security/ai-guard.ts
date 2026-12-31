@@ -74,6 +74,7 @@ export function sanitizeRetrievedContext(raw: string): string {
 
 const SENSITIVE_OUTPUT_PATTERNS: Array<{ regex: RegExp; replacement: string }> = [
   { regex: /AIza[0-9A-Za-z_-]{20,}/g, replacement: '[REDACTED_GOOGLE_KEY]' },
+  { regex: /\bAQ\.[0-9A-Za-z._-]{20,}/g, replacement: '[REDACTED_GEMINI_KEY]' },
   { regex: /\bsk-[A-Za-z0-9_-]{16,}\b/g, replacement: '[REDACTED_API_KEY]' },
   { regex: /Bearer\s+[A-Za-z0-9._-]{16,}/gi, replacement: 'Bearer [REDACTED_TOKEN]' },
   { regex: /SUPABASE_SERVICE_ROLE_KEY\s*=\s*\S+/gi, replacement: 'SUPABASE_SERVICE_ROLE_KEY=[REDACTED]' },
@@ -96,6 +97,59 @@ export function validateAndRedactAIOutput(output: string): {
     }
   }
   return { content, redacted };
+}
+
+export interface AIResponseValidationResult {
+  valid: boolean;
+  content: string;
+  redacted: boolean;
+  issues: string[];
+}
+
+/**
+ * Full Phase 09 response validator: strips unsafe control characters,
+ * redacts secret tokens, bounds output length, and detects empty responses.
+ */
+export function validateAIResponseContent(
+  raw: string,
+  options: { maxChars?: number } = {}
+): AIResponseValidationResult {
+  const issues: string[] = [];
+  const maxChars = Math.max(200, options.maxChars ?? 24_000);
+
+  // Remove null/control bytes while keeping newlines & tabs intact
+  const cleaned = (raw ?? '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim();
+
+  if (!cleaned) {
+    issues.push('empty_response');
+    return {
+      valid: false,
+      content:
+        'Verified response content could not be validated. Please rephrase your question and try again.',
+      redacted: false,
+      issues,
+    };
+  }
+
+  const { content: redactedText, redacted } = validateAndRedactAIOutput(cleaned);
+  if (redacted) {
+    issues.push('sensitive_pattern_redacted');
+  }
+
+  let bounded = redactedText;
+  if (bounded.length > maxChars) {
+    bounded = `${bounded.slice(0, maxChars).trimEnd()}...`;
+    issues.push('truncated_excess_length');
+  }
+
+  return {
+    valid: true,
+    content: bounded,
+    redacted,
+    issues,
+  };
 }
 
 /**

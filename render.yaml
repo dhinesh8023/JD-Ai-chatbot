@@ -18,11 +18,11 @@ services:
       - key: AI_PROVIDER
         value: gemini
       - key: AI_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.5-flash-lite
       - key: EMBEDDING_PROVIDER
         value: gemini
       - key: EMBEDDING_MODEL
-        value: text-embedding-004
+        value: gemini-embedding-001
       - key: AI_TIMEOUT_MS
         value: 15000
       - key: AI_MAX_RETRIES
