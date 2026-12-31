@@ -9,7 +9,7 @@ import {
   type VoiceSettings,
 } from '@jd-ai/shared';
 import { buildApiUrl } from '../../config/env';
-import { ApiClientError, apiFetch, apiUpload } from '../../services/apiClient';
+import { ApiClientError, apiFetch } from '../../services/apiClient';
 import type { LiveLipSyncSignal } from '../avatar/lipSyncEngine';
 
 const VOICE_SETTINGS_STORAGE_KEY = 'jd_ai_voice_settings_v2';
@@ -18,6 +18,7 @@ const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   speechLocale: 'en-IN',
   autoSpeakResponses: true,
   muted: false,
+  voiceConsentGranted: true,
   ttsSpeed: 1,
   selectedVoiceURI: '',
 };
@@ -107,10 +108,13 @@ function cleanSpeechText(raw: string): string {
   return raw
     .replace(/```[\s\S]*?```/g, ' Code snippet omitted. ')
     .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[S\d+\]/g, '')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/\*([^*]+)\*/g, '$1')
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/https?:\/\/github\.com\/[^\s)]+/gi, 'GitHub repository link')
+    .replace(/https?:\/\/([^\s/]+)[^\s)]*/gi, '$1 link')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -635,10 +639,26 @@ export function useVoiceModule(options: UseVoiceModuleOptions = {}) {
               formData.append('audio', audioBlob, 'voice-input.webm');
               formData.append('language', targetLocale.split('-')[0] ?? 'en');
 
-              const result = await apiUpload<{ text: string; provider: string }>(
-                '/api/voice/stt',
-                formData
-              );
+              const res = await fetch(buildApiUrl('/api/voice/stt'), {
+                method: 'POST',
+                headers: { 'X-Voice-Consent': 'transient-only' },
+                body: formData,
+              });
+              const payload = (await res.json().catch(() => null)) as {
+                text?: string;
+                provider?: string;
+                error?: { message?: string };
+              } | null;
+              if (!res.ok) {
+                throw new ApiClientError(
+                  payload?.error?.message ?? `Transcription error (${res.status})`,
+                  res.status
+                );
+              }
+              const result = {
+                text: payload?.text ?? '',
+                provider: payload?.provider ?? voiceConfig.stt.provider,
+              };
               if (!result.text.trim()) {
                 setRecordingStatus('error');
                 setVoiceError('No speech detected in the recorded audio.');

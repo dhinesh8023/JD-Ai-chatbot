@@ -176,6 +176,7 @@ export function ChatWorkspace({
   const [draft, setDraft] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
+  const composerInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const el = messagesContainerRef.current;
@@ -186,6 +187,7 @@ export function ChatWorkspace({
   const handleConfirmTranscriptSend = async () => {
     const cleaned = transcriptPreview.trim();
     if (!cleaned || isSending) return;
+    onStopSpeech();
     onDiscardTranscriptPreview();
     await onSendMessage(cleaned);
   };
@@ -193,6 +195,7 @@ export function ChatWorkspace({
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!draft.trim() || isSending) return;
+    onStopSpeech();
     const text = draft;
     setDraft('');
     await onSendMessage(text);
@@ -765,16 +768,28 @@ export function ChatWorkspace({
         </div>
       ) : null}
 
-      {/* Voice Error Banner */}
+      {/* Voice Error Banner with Text-Only Fallback */}
       {voiceError ? (
         <div className="mb-3">
           <ErrorBanner
             title="Voice Interaction"
-            message={voiceError}
+            message={`${voiceError} You can continue seamlessly in Text-Only mode below.`}
             action={
-              <Button variant="ghost" size="sm" onClick={onDismissVoiceError}>
-                Dismiss
-              </Button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    onDismissVoiceError();
+                    composerInputRef.current?.focus();
+                  }}
+                >
+                  Text-Only Mode
+                </Button>
+                <Button variant="ghost" size="sm" onClick={onDismissVoiceError}>
+                  Dismiss
+                </Button>
+              </div>
             }
           />
         </div>
@@ -791,11 +806,19 @@ export function ChatWorkspace({
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400" />
               </span>
+              {recordingStatus === 'recording' ? (
+                <span aria-hidden="true" className="inline-flex items-end gap-0.5 h-3.5">
+                  <span className="w-0.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="w-0.5 h-3.5 rounded-full bg-emerald-300 animate-pulse [animation-delay:120ms]" />
+                  <span className="w-0.5 h-2 rounded-full bg-teal-300 animate-pulse [animation-delay:240ms]" />
+                  <span className="w-0.5 h-3 rounded-full bg-emerald-400 animate-pulse [animation-delay:360ms]" />
+                </span>
+              ) : null}
               <span>
                 {recordingStatus === 'requesting_permission'
                   ? 'Requesting microphone permission...'
                   : recordingStatus === 'transcribing'
-                    ? 'Transcribing speech...'
+                    ? 'Transcribing speech (transient, never retained)...'
                     : `Listening (${voiceSettings.speechLocale})... Speak naturally`}
               </span>
             </div>
@@ -935,6 +958,7 @@ export function ChatWorkspace({
         </button>
 
         <input
+          ref={composerInputRef}
           type="text"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}

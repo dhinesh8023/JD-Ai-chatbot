@@ -43,6 +43,15 @@ voiceRouter.get('/config', (_req, res) => {
 
 voiceRouter.post('/stt', handleAudioUpload, async (req, res, next) => {
   try {
+    const consentHeader = String(req.headers['x-voice-consent'] ?? '').toLowerCase();
+    if (consentHeader === 'denied') {
+      throw new AppError(
+        'Microphone recording consent is required before uploading audio for transcription.',
+        403,
+        'VOICE_CONSENT_REQUIRED'
+      );
+    }
+
     if (!req.file) {
       throw new AppError(
         'No audio recording provided. Send multipart/form-data field "audio".',
@@ -61,7 +70,9 @@ voiceRouter.post('/stt', handleAudioUpload, async (req, res, next) => {
       language,
     });
 
-    res.status(200).json(result);
+    // Explicitly affirm transient memory-only handling: audio buffer is never saved to disk or DB.
+    res.setHeader('X-Audio-Retention', 'none');
+    res.status(200).json({ ...result, audioRetained: false });
   } catch (err) {
     next(err);
   }

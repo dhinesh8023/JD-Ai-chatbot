@@ -3,7 +3,7 @@ import { checkSupabaseConnectivity, getSupabaseStatus } from '../config/supabase
 import { getAIStatus } from './ai.service.js';
 import { getMonitoringMetricsSummary } from './monitoring.service.js';
 
-export const CURRENT_PHASE = 'Phase 10 — Normal Talking Personal Photo';
+export const CURRENT_PHASE = 'Phase 11 — Voice Conversation System';
 
 export async function getHealthSnapshot(): Promise<HealthResponse> {
   const supabase = await checkSupabaseConnectivity();

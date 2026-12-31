@@ -23,7 +23,7 @@ export interface SpeechLocaleOption {
 }
 
 export const SPEECH_LOCALES: SpeechLocaleOption[] = [
-  { code: 'en-IN', label: 'English (India)', languageId: 'en' },
+  { code: 'en-IN', label: 'English / Thanglish (India)', languageId: 'en' },
   { code: 'en-US', label: 'English (US)', languageId: 'en' },
   { code: 'ta-IN', label: 'Tamil (தமிழ்)', languageId: 'ta' },
   { code: 'hi-IN', label: 'Hindi (हिन्दी)', languageId: 'hi' },
@@ -33,12 +33,14 @@ export interface VoiceSettings {
   speechLocale: string;
   autoSpeakResponses: boolean;
   muted?: boolean;
+  voiceConsentGranted?: boolean;
   ttsSpeed: number;
   selectedVoiceURI: string;
 }
 
 export interface VoiceConfigResponse {
   phase: string;
+  audioRetention?: 'none';
   stt: {
     provider: VoiceSttProvider;
     cloudConfigured: boolean;

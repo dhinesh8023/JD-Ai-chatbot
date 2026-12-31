@@ -135,16 +135,24 @@ export function VoicePlayerBar({
         {isSpeakingOrPaused ? (
           <>
             <span className="inline-flex items-center gap-1.5 text-[11px] text-fuchsia-200 mr-1">
-              <span
-                aria-hidden="true"
-                className={`h-2 w-2 rounded-full motion-reduce:animate-none ${
-                  playbackStatus === 'playing'
-                    ? 'bg-fuchsia-400 animate-ping'
-                    : playbackStatus === 'loading'
-                      ? 'bg-amber-400 animate-pulse'
-                      : 'bg-zinc-400'
-                }`}
-              />
+              {playbackStatus === 'playing' ? (
+                <span
+                  aria-hidden="true"
+                  className="inline-flex items-end gap-0.5 h-3.5"
+                >
+                  <span className="w-0.5 h-1.5 rounded-full bg-fuchsia-400 animate-pulse" />
+                  <span className="w-0.5 h-3 rounded-full bg-amber-300 animate-pulse [animation-delay:110ms]" />
+                  <span className="w-0.5 h-2 rounded-full bg-violet-300 animate-pulse [animation-delay:220ms]" />
+                  <span className="w-0.5 h-3.5 rounded-full bg-fuchsia-400 animate-pulse [animation-delay:330ms]" />
+                </span>
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 rounded-full motion-reduce:animate-none ${
+                    playbackStatus === 'loading' ? 'bg-amber-400 animate-pulse' : 'bg-zinc-400'
+                  }`}
+                />
+              )}
               <span className="hidden sm:inline max-w-[140px] truncate">
                 {playbackStatus === 'loading'
                   ? 'Synthesizing audio...'

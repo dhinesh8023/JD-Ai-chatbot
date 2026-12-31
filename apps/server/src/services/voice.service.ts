@@ -14,7 +14,8 @@ export function getVoiceConfig(): VoiceConfigResponse {
     Boolean(env.TTS_API_KEY.trim() || env.OPENAI_API_KEY.trim());
 
   return {
-    phase: 'Phase 6 — Voice AI Interaction',
+    phase: 'Phase 6 / Phase 11 — Two-Way Voice Conversation System',
+    audioRetention: 'none',
     stt: {
       provider: voiceCfg.sttProvider,
       cloudConfigured: sttCloudConfigured,
